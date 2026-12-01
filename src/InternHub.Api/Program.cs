@@ -6,6 +6,7 @@ using InternHub.Api.Features.Students.GetStudentById;
 using InternHub.Api.Features.Students.GetStudents;
 using InternHub.Api.Infrastructure.Auth;
 using InternHub.Api.Infrastructure.AI.History;
+using InternHub.Api.Infrastructure.Identity.Impersonation;
 using InternHub.Api.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -49,6 +50,7 @@ using (var scope = app.Services.CreateScope())
 }
 
 await RecruiterSeeder.SeedAsync(app.Services, builder.Configuration, app.Environment);
+await AdminSeeder.SeedAsync(app.Services, builder.Configuration, app.Environment);
 
 app.UseAuthentication();
 app.UseAuthorization();

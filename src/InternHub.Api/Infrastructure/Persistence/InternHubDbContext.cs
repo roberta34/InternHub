@@ -3,7 +3,9 @@ using InternHub.Api.Domain.Notifications;
 using InternHub.Api.Domain.Offers;
 using InternHub.Api.Domain.Auth;
 using InternHub.Api.Domain.AIHistory;
+using InternHub.Api.Features.SupportImpersonation.Domain;
 using InternHub.Api.Infrastructure.AI.History;
+using InternHub.Api.Infrastructure.Identity.Impersonation;
 using InternHub.Domain.Students;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -19,6 +21,8 @@ public sealed class InternHubDbContext(DbContextOptions<InternHubDbContext> opti
     public DbSet<InternshipCandidacy> InternshipCandidacies => Set<InternshipCandidacy>();
     public DbSet<NotificationOutboxEntry> NotificationOutboxEntries => Set<NotificationOutboxEntry>();
     public DbSet<AiEvaluationHistory> AiEvaluationHistories => Set<AiEvaluationHistory>();
+    public DbSet<ImpersonationSession> ImpersonationSessions => Set<ImpersonationSession>();
+    public DbSet<ImpersonationAuditRecord> ImpersonationAuditRecords => Set<ImpersonationAuditRecord>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -28,5 +32,7 @@ public sealed class InternHubDbContext(DbContextOptions<InternHubDbContext> opti
         modelBuilder.ApplyConfiguration(new InternshipCandidacyConfiguration());
         modelBuilder.ApplyConfiguration(new NotificationOutboxEntryConfiguration());
         modelBuilder.ApplyConfiguration(new AiEvaluationHistoryConfiguration());
+        modelBuilder.ApplyConfiguration(new ImpersonationSessionConfiguration());
+        modelBuilder.ApplyConfiguration(new ImpersonationAuditRecordConfiguration());
     }
 }

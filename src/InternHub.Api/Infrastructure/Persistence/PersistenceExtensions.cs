@@ -12,6 +12,7 @@ using InternHub.Api.Infrastructure.Persistence.AtomicDecision;
 using InternHub.Api.Infrastructure.Persistence.AtomicWithdrawal;
 using InternHub.Api.Infrastructure.Persistence.Notifications;
 using InternHub.Api.Infrastructure.AI.History;
+using InternHub.Api.Infrastructure.Identity.Impersonation;
 
 namespace InternHub.Api.Infrastructure.Persistence;
 
@@ -127,6 +128,7 @@ public static class PersistenceExtensions
             new EfCoreAiEvaluationHistoryRepository(
                 serviceProvider.GetRequiredService<InternHubDbContext>(),
                 serviceProvider.GetRequiredService<TimeProvider>()));
+        services.AddSupportImpersonationEfCorePersistence<InternHubDbContext>();
         return services;
     }
 }
