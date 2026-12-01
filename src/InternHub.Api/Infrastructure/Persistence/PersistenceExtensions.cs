@@ -1,3 +1,4 @@
+using InternHub.Api.Domain.AIHistory;
 using InternHub.Api.Domain.Offers;
 using InternHub.Api.Features.InternshipCandidacies.AtomicSubmission;
 using InternHub.Domain.Students;
@@ -10,6 +11,7 @@ using InternHub.Api.Features.Notifications.GetRecruiterNotifications;
 using InternHub.Api.Infrastructure.Persistence.AtomicDecision;
 using InternHub.Api.Infrastructure.Persistence.AtomicWithdrawal;
 using InternHub.Api.Infrastructure.Persistence.Notifications;
+using InternHub.Api.Infrastructure.AI.History;
 
 namespace InternHub.Api.Infrastructure.Persistence;
 
@@ -66,6 +68,31 @@ public static class PersistenceExtensions
                     """;
                 command.ExecuteNonQuery();
             }
+
+            using (var command = connection.CreateCommand())
+            {
+                command.CommandText = """
+                    CREATE TABLE IF NOT EXISTS AiEvaluationHistories (
+                        Id TEXT NOT NULL CONSTRAINT PK_AiEvaluationHistories PRIMARY KEY,
+                        StudentId TEXT NOT NULL,
+                        OfferId TEXT NOT NULL,
+                        Provider TEXT NOT NULL,
+                        PromptVersion TEXT NOT NULL,
+                        CvFingerprint TEXT NOT NULL,
+                        KeyVersion INTEGER NOT NULL,
+                        MatchedSkillsNormalized TEXT NOT NULL,
+                        MissingSkillsNormalized TEXT NOT NULL,
+                        EvaluatedAtUtc TEXT NOT NULL,
+                        ExpiresAtUtc TEXT NOT NULL,
+                        ConsentVersion TEXT NOT NULL
+                    );
+                    CREATE INDEX IF NOT EXISTS IX_AiEvaluationHistories_StudentId_EvaluatedAtUtc
+                        ON AiEvaluationHistories (StudentId, EvaluatedAtUtc);
+                    CREATE INDEX IF NOT EXISTS IX_AiEvaluationHistories_ExpiresAtUtc
+                        ON AiEvaluationHistories (ExpiresAtUtc);
+                    """;
+                command.ExecuteNonQuery();
+            }
         }
         finally
         {
@@ -92,6 +119,10 @@ public static class PersistenceExtensions
         services.AddScoped<IAtomicCandidacyWithdrawal, EfCoreAtomicCandidacyWithdrawal>();
         services.AddScoped<INotificationOutboxReader, EfCoreNotificationOutboxReader>();
         services.AddScoped<IRecruiterCompanyAccessLookup, UnconfiguredRecruiterCompanyAccessLookup>();
+        services.AddScoped<IAiEvaluationHistoryRepository>(serviceProvider =>
+            new EfCoreAiEvaluationHistoryRepository(
+                serviceProvider.GetRequiredService<InternHubDbContext>(),
+                serviceProvider.GetRequiredService<TimeProvider>()));
         return services;
     }
 }

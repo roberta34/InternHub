@@ -1,6 +1,7 @@
 using InternHub.Api.Features.RecruiterEvaluation;
 using InternHub.Api.Infrastructure.AI.Baseline;
 using InternHub.Api.Infrastructure.AI.Fallback;
+using InternHub.Api.Infrastructure.AI.History;
 using InternHub.Api.Infrastructure.AI.Ollama;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -40,14 +41,17 @@ public static class RecruiterEvaluationServiceCollectionExtensions
             {
                 "BASELINE" => new ProviderTraceDecorator(
                     baseline,
-                    provider.GetRequiredService<AiExecutionTrace>()),
+                    provider.GetRequiredService<AiExecutionTrace>(),
+                    provider.GetRequiredService<IAiEvaluationVersionContext>()),
                 "OLLAMA" when options.Fallback.Enabled => new OllamaFallbackDecorator(
                     provider.GetRequiredService<OllamaRecruiterEvaluationService>(),
                     baseline,
-                    provider.GetRequiredService<AiExecutionTrace>()),
+                    provider.GetRequiredService<AiExecutionTrace>(),
+                    provider.GetRequiredService<IAiEvaluationVersionContext>()),
                 "OLLAMA" => new ProviderTraceDecorator(
                     provider.GetRequiredService<OllamaRecruiterEvaluationService>(),
-                    provider.GetRequiredService<AiExecutionTrace>()),
+                    provider.GetRequiredService<AiExecutionTrace>(),
+                    provider.GetRequiredService<IAiEvaluationVersionContext>()),
                 _ => throw new InvalidOperationException(
                     "Configuration 'Ai:Provider' must be 'Baseline' or 'Ollama'.")
             };

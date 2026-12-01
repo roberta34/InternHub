@@ -1,6 +1,7 @@
 using FluentAssertions;
 using InternHub.Api.Infrastructure.AI.Baseline;
 using InternHub.Api.Infrastructure.AI.Fallback;
+using InternHub.Api.Infrastructure.AI.History;
 
 namespace InternHub.Tests.Unit.AI.Fallback;
 
@@ -11,9 +12,11 @@ public sealed class ProviderTraceDecoratorTests
     {
         // Arrange
         var trace = new AiExecutionTrace();
+        var versionContext = new AiEvaluationVersionContext();
         var decorator = new ProviderTraceDecorator(
             new KeywordRecruiterEvaluationService(),
-            trace);
+            trace,
+            versionContext);
 
         // Act
         var result = await decorator.AnalyzeAsync("Python", "Python");
@@ -22,5 +25,9 @@ public sealed class ProviderTraceDecoratorTests
         result.MatchedSkills.Should().ContainSingle().Which.Should().Be("Python");
         trace.Provider.Should().Be("Baseline");
         trace.FallbackUsed.Should().BeFalse();
+        versionContext.Current.Should().Be(
+            new AiEvaluationVersionMetadata(
+                "Baseline",
+                KeywordRecruiterEvaluationService.RulesVersion));
     }
 }

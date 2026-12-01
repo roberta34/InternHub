@@ -14,17 +14,20 @@ public static class AiEvaluationHistoryCleanupServiceCollectionExtensions
         ArgumentNullException.ThrowIfNull(configuration);
 
         services.TryAddSingleton<TimeProvider>(TimeProvider.System);
-        services.AddOptions<AiEvaluationHistoryCleanupOptions>()
-            .Bind(configuration.GetSection(AiEvaluationHistoryCleanupOptions.SectionName))
-            .Validate(
-                options => options.IntervalSeconds > 0 &&
-                           options.IntervalSeconds <= AiEvaluationHistoryCleanupOptions.MaximumIntervalSeconds,
-                $"AI history cleanup interval must be between 1 and {AiEvaluationHistoryCleanupOptions.MaximumIntervalSeconds} seconds.")
-            .ValidateOnStart();
+        var cleanupEnabled = configuration.GetValue<bool>(
+            $"{AiEvaluationHistoryCleanupOptions.SectionName}:Enabled");
 
-        if (configuration.GetValue<bool>(
-                $"{AiEvaluationHistoryCleanupOptions.SectionName}:Enabled"))
+        var options = services.AddOptions<AiEvaluationHistoryCleanupOptions>()
+            .Bind(configuration.GetSection(AiEvaluationHistoryCleanupOptions.SectionName));
+
+        if (cleanupEnabled)
         {
+            options.Validate(
+                    configuredOptions => configuredOptions.IntervalSeconds > 0 &&
+                                         configuredOptions.IntervalSeconds <=
+                                         AiEvaluationHistoryCleanupOptions.MaximumIntervalSeconds,
+                    $"AI history cleanup interval must be between 1 and {AiEvaluationHistoryCleanupOptions.MaximumIntervalSeconds} seconds.")
+                .ValidateOnStart();
             services.AddHostedService<AiEvaluationHistoryExpirationCleanupWorker>();
         }
 

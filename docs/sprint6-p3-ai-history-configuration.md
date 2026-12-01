@@ -23,11 +23,11 @@ unavailable. The adapter returns `Unavailable` without saving if the consent
 version is missing or whitespace.
 
 There is no `AIHistory:Enabled` or retention cutoff setting. The optional
-P3-owned cleanup registration supports `AIHistory:Cleanup:Enabled` (defaults
-to `false`) and `AIHistory:Cleanup:IntervalSeconds` (defaults to `86400` and
-must be between `1` and `4294967`, the maximum timer interval in seconds). The
-current production host does not call this registration, so setting these
-values alone does not start cleanup.
+cleanup registration supports `AIHistory:Cleanup:Enabled` (defaults to
+`false`) and `AIHistory:Cleanup:IntervalSeconds` (defaults to `86400` and must
+be between `1` and `4294967`, the maximum timer interval in seconds). The
+production host registers the worker, but it does not run unless explicitly
+enabled. Interval validation is applied only when enabled.
 
 ## Secure configuration sources
 
@@ -144,23 +144,28 @@ The P3-owned `AiEvaluationHistoryExpirationCleanupWorker` periodically invokes
 `DeleteExpiredAsync` when explicitly registered with
 `AddAiEvaluationHistoryExpirationCleanup` and enabled by configuration. It
 creates a DI scope per cleanup, propagates shutdown cancellation, and reports
-SQLite failures without logging exception details or history data. **The worker
-is not registered by the current production host.** Expired rows therefore
-remain in SQLite until an authorized per-student deletion or a later integrated
-cleanup process executes.
+SQLite failures without logging exception details or history data. The
+production host registers the worker, and `AIHistory:Cleanup:Enabled` is
+`false` in the checked-in configuration, so scheduled cleanup is disabled by
+default. Expired rows remain in SQLite until cleanup is enabled or an
+authorized per-student deletion removes them.
 
 ## Consent and opt-in
 
 The save handler defaults `HasOptedIn` to `false` and does not save when it is
-false. The adapter requires the configured non-empty
-`AIHistory:Evaluation:ConsentVersion` and forwards it with the save request.
-That value must identify the exact consent text/version the user accepted; it
-must not be treated as proof of consent by itself.
+false. CV Feedback exposes `SaveToHistory`, defaulting to `false`; when true,
+the handler authorizes the authenticated Student before evaluation and invokes
+the history adapter after a successful evaluation. The adapter requires the
+configured non-empty `AIHistory:Evaluation:ConsentVersion` and forwards it
+with the save request.
 
-The current CV Feedback request/command/handler does not yet expose or enforce
-an explicit opt-in mechanism and does not call the history adapter. Until that
-integration exists, do not claim that CV Feedback history saving is active or
-that the placeholder consent version corresponds to actual user consent.
+The configured consent version must identify the exact consent text/version
+approved by the team and accepted by the user. The application currently
+records the configured version when `SaveToHistory` is true; it does not itself
+provide an approved consent-text registry or a separate consent acceptance
+record. Approval and deployment of the real consent text/version and its
+connection to the opt-in UX are release dependencies. A placeholder consent
+version is not evidence of valid consent.
 
 ## Data stored and privacy precautions
 
@@ -184,34 +189,29 @@ For local development use synthetic CVs and offers only. Do not copy real CV
 content or production secrets into test fixtures, SQLite, logs, Git, screenshots,
 or documentation.
 
-## Integration status and blockers
+## Integration status and release dependencies
 
-The current P3 implementation is not yet fully connected to production
-persistence:
+Production integration is present:
 
-- `src/InternHub.Api/Infrastructure/Persistence/PersistenceExtensions.cs` does
-  not register `IAiEvaluationHistoryRepository` /
-  `EfCoreAiEvaluationHistoryRepository`.
-- `src/InternHub.Api/Infrastructure/Persistence/InternHubDbContext.cs` does not
-  apply `AiEvaluationHistoryConfiguration`.
-- `EfCoreAiEvaluationHistoryRepository` currently requests the base `DbContext`,
-  while production registers `InternHubDbContext`.
-- Startup uses `Database.EnsureCreated()`. As described in
-  `docs/DatabaseSchemaUpdates.md` and `.claude/skills/efcore-sqlite-repositories/SKILL.md`,
-  this creates a schema for a new database but does not update an existing
-  SQLite database. The AIHistory table and indexes therefore need an approved
-  additive schema update for existing installations; no AIHistory migration is
-  present in the repository.
-- `docs/sprint6-p3-cv-feedback-history-integration.md` describes the pending
-  shared CV Feedback opt-in, authenticated-principal, adapter, and provider
-  version-provenance integration.
-- `Program.cs` does not call
-  `AddAiEvaluationHistoryExpirationCleanup`; the worker must remain inactive
-  until the AIHistory repository and schema are integrated into production DI.
+- `PersistenceExtensions.AddPersistence` registers the history repository as
+  scoped, using the production `InternHubDbContext` and `TimeProvider`.
+- `InternHubDbContext` applies `AiEvaluationHistoryConfiguration`.
+- `EnsureExistingSqliteSchema` adds the history table and indexes with
+  `CREATE ... IF NOT EXISTS`, preserving existing database tables and rows.
+- CV Feedback supports explicit `SaveToHistory` opt-in, pre-evaluation Student
+  authorization, and post-success history saving. Successful-provider
+  provenance is recorded for Ollama and baseline/fallback, and missing or
+  mismatched provenance fails closed.
+- The production host registers cleanup; it remains disabled by default through
+  `AIHistory:Cleanup:Enabled=false`.
+- Production-host SQLite integration tests cover fresh and existing databases,
+  preservation of existing data, repeated startup, repository resolution,
+  HTTP opt-in/read/delete, student isolation, privacy, and cleanup behavior.
 
-The standalone AIHistory SQLite repository tests use
-`tests/InternHub.Tests/Integration/AIHistory/AiHistorySqliteDbContext.cs`; they
-do not prove production DbContext mapping, DI registration, or startup against
-an existing database. Resolve the persistence and CV Feedback integrations and
-add production-host integration tests before enabling history saves in a
-deployed environment.
+Release dependencies remain: supply real HMAC keys through an approved external
+secret provider, approve the actual consent text and immutable version, and
+connect that approved consent to the user-facing opt-in before enabling saves
+for real users. The repository contains no real HMAC keys.
+`EnsureExistingSqliteSchema` is additive and idempotent for the supported prior
+schema; it does not repair an already-existing but incompatible or partially
+created history table.

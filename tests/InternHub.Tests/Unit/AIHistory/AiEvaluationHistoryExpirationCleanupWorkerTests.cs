@@ -170,6 +170,7 @@ public sealed class AiEvaluationHistoryExpirationCleanupWorkerTests
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
+                [$"{AiEvaluationHistoryCleanupOptions.SectionName}:Enabled"] = "true",
                 [$"{AiEvaluationHistoryCleanupOptions.SectionName}:IntervalSeconds"] =
                     intervalSeconds.ToString()
             })

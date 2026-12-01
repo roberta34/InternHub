@@ -27,19 +27,25 @@ public sealed class InternHubSqliteFactory : WebApplicationFactory<Program>
     private readonly Action<IServiceCollection>? _configureTestServices;
     private readonly bool _authenticateRecruiter;
     private readonly Guid _recruiterId;
+    private readonly Guid? _studentId;
+    private readonly string? _sqliteConnectionString;
 
     public InternHubSqliteFactory(
         TimeProvider? timeProvider = null,
         bool useSeparateConnections = false,
         Action<IServiceCollection>? configureTestServices = null,
         bool authenticateRecruiter = true,
-        Guid? recruiterId = null)
+        Guid? recruiterId = null,
+        Guid? studentId = null,
+        string? sqliteConnectionString = null)
     {
         _timeProvider = timeProvider ?? TimeProvider.System;
         _useSeparateConnections = useSeparateConnections;
         _configureTestServices = configureTestServices;
         _authenticateRecruiter = authenticateRecruiter;
         _recruiterId = recruiterId ?? RecruiterId;
+        _studentId = studentId;
+        _sqliteConnectionString = sqliteConnectionString;
         _sharedMemoryConnectionString = useSeparateConnections
             ? new SqliteConnectionStringBuilder
             {
@@ -64,10 +70,18 @@ public sealed class InternHubSqliteFactory : WebApplicationFactory<Program>
             services.RemoveAll<IDbContextOptionsConfiguration<InternHubDbContext>>();
             services.AddDbContext<InternHubDbContext>(options =>
             {
-                if (_useSeparateConnections)
+                if (_sqliteConnectionString is not null)
+                {
+                    options.UseSqlite(_sqliteConnectionString);
+                }
+                else if (_useSeparateConnections)
+                {
                     options.UseSqlite(_sharedMemoryConnectionString!);
+                }
                 else
+                {
                     options.UseSqlite(_connection);
+                }
             });
             services.RemoveAll<TimeProvider>();
             services.AddSingleton(_timeProvider);
@@ -78,7 +92,8 @@ public sealed class InternHubSqliteFactory : WebApplicationFactory<Program>
             services.AddAuthorization();
             services.AddSingleton(new TestAuthenticationOptions(
                 _authenticateRecruiter,
-                _recruiterId));
+                _recruiterId,
+                _studentId));
             _configureTestServices?.Invoke(services);
         });
     }
@@ -93,7 +108,8 @@ public sealed class InternHubSqliteFactory : WebApplicationFactory<Program>
 
     private sealed record TestAuthenticationOptions(
         bool IsAuthenticated,
-        Guid RecruiterId);
+        Guid RecruiterId,
+        Guid? StudentId);
 
     private sealed class TestAuthenticationHandler(
         IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -107,12 +123,19 @@ public sealed class InternHubSqliteFactory : WebApplicationFactory<Program>
             if (!authentication.IsAuthenticated)
                 return Task.FromResult(AuthenticateResult.NoResult());
 
-            var claims = new[]
-            {
-                new Claim(ClaimTypes.NameIdentifier, authentication.RecruiterId.ToString()),
-                new Claim("recruiter_id", authentication.RecruiterId.ToString()),
-                new Claim(ClaimTypes.Role, "Recruiter")
-            };
+            var claims = authentication.StudentId is Guid studentId
+                ? new[]
+                {
+                    new Claim(ClaimTypes.NameIdentifier, studentId.ToString()),
+                    new Claim("student_id", studentId.ToString()),
+                    new Claim(ClaimTypes.Role, "Student")
+                }
+                : new[]
+                {
+                    new Claim(ClaimTypes.NameIdentifier, authentication.RecruiterId.ToString()),
+                    new Claim("recruiter_id", authentication.RecruiterId.ToString()),
+                    new Claim(ClaimTypes.Role, "Recruiter")
+                };
             var identity = new ClaimsIdentity(claims, Scheme.Name);
             var principal = new ClaimsPrincipal(identity);
             var ticket = new AuthenticationTicket(principal, Scheme.Name);

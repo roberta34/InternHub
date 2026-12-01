@@ -5,6 +5,8 @@ namespace InternHub.Api.Infrastructure.AI.Baseline;
 
 public sealed class KeywordRecruiterEvaluationService : IRecruiterEvaluationService
 {
+    public const string RulesVersion = "keyword-baseline-v1";
+
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
 
     private static readonly IReadOnlyList<SkillDefinition> Vocabulary =
