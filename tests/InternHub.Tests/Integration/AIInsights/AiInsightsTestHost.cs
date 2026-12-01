@@ -1,12 +1,16 @@
 using System.Security.Claims;
 using System.Text.Encodings.Web;
+using InternHub.Api.Domain.AIHistory;
 using InternHub.Api.Features.AIInsights;
 using InternHub.Api.Features.Shared;
+using InternHub.Api.Infrastructure.Persistence;
 using InternHub.Tests.Unit.AIInsights.Fakes;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -15,24 +19,32 @@ using Microsoft.Extensions.Options;
 namespace InternHub.Tests.Integration.AIInsights;
 
 /// <summary>
-/// Host minimal: autentificare de test pe claims, autorizare, TimeProvider fix si doar modulul AI Insights.
-/// Nu porneste Program.cs, deci nu depinde de wiring-ul celorlalte module.
+/// Host minimal: autentificare de test pe claims, autorizare, TimeProvider fix, InternHubDbContext pe o conexiune
+/// SQLite noua in memorie si doar modulul AI Insights. Nu porneste Program.cs.
 /// </summary>
 internal sealed class AiInsightsTestHost : IAsyncDisposable
 {
     public const string SchemeName = "AiInsightsTest";
 
     private readonly WebApplication _application;
+    private readonly SqliteConnection _connection;
 
-    private AiInsightsTestHost(WebApplication application)
+    private AiInsightsTestHost(WebApplication application, SqliteConnection connection)
     {
         _application = application;
+        _connection = connection;
         Client = application.GetTestClient();
     }
 
     public HttpClient Client { get; }
 
-    public IServiceProvider Services => _application.Services;
+    public async Task SeedHistoryAsync(IEnumerable<AiEvaluationHistory> histories)
+    {
+        using var scope = _application.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<InternHubDbContext>();
+        db.AiEvaluationHistories.AddRange(histories);
+        await db.SaveChangesAsync();
+    }
 
     public static Claim[] Recruiter() =>
     [
@@ -73,17 +85,35 @@ internal sealed class AiInsightsTestHost : IAsyncDisposable
         builder.Services.AddAuthorization();
         builder.Services.AddSingleton<TimeProvider>(new FixedTimeProvider(utcNow));
 
+        var connection = new SqliteConnection("Data Source=:memory:");
+        connection.Open();
+        builder.Services.AddDbContext<InternHubDbContext>(options => options.UseSqlite(connection));
+
         var module = new AIInsightsModule();
         module.RegisterServices(builder.Services);
         configureServices?.Invoke(builder.Services);
 
-        var application = builder.Build();
-        application.UseAuthentication();
-        application.UseAuthorization();
-        module.MapEndpoints(application.MapV1());
+        try
+        {
+            var application = builder.Build();
+            application.UseAuthentication();
+            application.UseAuthorization();
+            module.MapEndpoints(application.MapV1());
 
-        await application.StartAsync();
-        return new AiInsightsTestHost(application);
+            using (var scope = application.Services.CreateScope())
+            {
+                scope.ServiceProvider.GetRequiredService<InternHubDbContext>().Database.EnsureCreated();
+            }
+
+            await application.StartAsync();
+            return new AiInsightsTestHost(application, connection);
+        }
+        catch
+        {
+            // daca host-ul nu porneste (ex. optiuni invalide), conexiunea nu trebuie sa ramana deschisa
+            connection.Dispose();
+            throw;
+        }
     }
 
     public async ValueTask DisposeAsync()
@@ -91,6 +121,7 @@ internal sealed class AiInsightsTestHost : IAsyncDisposable
         Client.Dispose();
         await _application.StopAsync();
         await _application.DisposeAsync();
+        await _connection.DisposeAsync();
     }
 
     private sealed record TestCaller(IReadOnlyList<Claim>? Claims);

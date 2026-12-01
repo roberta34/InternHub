@@ -28,7 +28,8 @@ public sealed class AIInsightsModule : IFeatureModule
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddScoped<IRecruiterAccessGuard, ClaimsPrincipalRecruiterAccessGuard>();
         services.TryAddSingleton<SkillGapInsightsCalculator>();
-        services.TryAddScoped<IAiInsightsSource, EmptyAiInsightsSource>();
+        services.TryAddSingleton<AiInsightsObservationAggregator>();
+        services.TryAddScoped<IAiInsightsSource, EfCoreAiInsightsSource>();
         services.TryAddScoped<IGetSkillGapInsightsHandler, GetSkillGapInsightsHandler>();
     }
 
