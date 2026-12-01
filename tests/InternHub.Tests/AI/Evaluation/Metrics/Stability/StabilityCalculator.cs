@@ -20,7 +20,9 @@ public sealed class StabilityCalculator
         ArgumentNullException.ThrowIfNull(list);
 
         if (results.Count < 2)
+        {
             throw new ArgumentException("Stability needs at least two results of the same case.", nameof(results));
+        }
 
         var sets = results.Select(result => _normalizer.ToSet(list.Predicted(result))).ToList();
 
@@ -38,7 +40,9 @@ public sealed class StabilityCalculator
         ArgumentNullException.ThrowIfNull(resultsPerCase);
 
         if (resultsPerCase.Count == 0)
+        {
             throw new ArgumentException("There are no cases to compute stability for.", nameof(resultsPerCase));
+        }
 
         var perCase = resultsPerCase.Select(ComputeForCase).ToList();
 

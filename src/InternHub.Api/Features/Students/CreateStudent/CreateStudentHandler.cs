@@ -19,7 +19,9 @@ public sealed class CreateStudentHandler(IStudentRepository students) : ICreateS
         }
 
         if (!students.Add(student))
+        {
             return Result<CreateStudentResponse>.Conflict($"Student {student.Id} already exists.");
+        }
 
         return Result<CreateStudentResponse>.Success(
             new CreateStudentResponse(student.Id, student.FullName, student.Email));

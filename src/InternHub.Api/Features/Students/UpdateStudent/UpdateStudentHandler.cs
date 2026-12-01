@@ -10,7 +10,9 @@ public sealed class UpdateStudentHandler(IStudentRepository students) : IUpdateS
         var student = students.GetById(command.Id);
 
         if (student is null)
+        {
             return Result<bool>.NotFound($"Student {command.Id} not found.");
+        }
 
         try
         {
@@ -22,7 +24,9 @@ public sealed class UpdateStudentHandler(IStudentRepository students) : IUpdateS
         }
 
         if (!students.Update(student))
+        {
             return Result<bool>.Conflict($"Student {student.Id} already exists.");
+        }
 
         return Result<bool>.Success(true);
     }

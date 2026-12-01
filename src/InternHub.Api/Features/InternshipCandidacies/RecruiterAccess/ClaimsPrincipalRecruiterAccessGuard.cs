@@ -54,14 +54,18 @@ public sealed class ClaimsPrincipalRecruiterAccessGuard : IRecruiterAccessGuard
         selectedIdentity = null!;
 
         if (authenticatedIdentities.Any(HasStudentRole))
+        {
             return false;
+        }
 
         var eligibleIdentities = authenticatedIdentities
             .Where(HasValidRecruiterRole)
             .ToArray();
 
         if (eligibleIdentities.Length != 1)
+        {
             return false;
+        }
 
         var candidate = eligibleIdentities[0];
 
@@ -74,7 +78,9 @@ public sealed class ClaimsPrincipalRecruiterAccessGuard : IRecruiterAccessGuard
                 IsClaimType(claim, ClaimTypes.NameIdentifier)));
 
         if (otherIdentitiesCarryIdentifiers)
+        {
             return false;
+        }
 
         selectedIdentity = candidate;
         return true;
@@ -89,7 +95,9 @@ public sealed class ClaimsPrincipalRecruiterAccessGuard : IRecruiterAccessGuard
         var roleValues = GetRoleClaimValues(identity);
 
         if (roleValues.Length == 0 || roleValues.Any(string.IsNullOrWhiteSpace))
+        {
             return false;
+        }
 
         return roleValues.Any(role => string.Equals(role, RecruiterRole, StringComparison.OrdinalIgnoreCase))
             && !roleValues.Any(role => string.Equals(role, StudentRole, StringComparison.OrdinalIgnoreCase));
@@ -109,10 +117,14 @@ public sealed class ClaimsPrincipalRecruiterAccessGuard : IRecruiterAccessGuard
         recruiterId = Guid.Empty;
 
         if (!TryValidateOptionalAccountIdentifiers(identity))
+        {
             return false;
+        }
 
         if (identity.Claims.Any(claim => IsClaimType(claim, StudentIdClaimType)))
+        {
             return false;
+        }
 
         var recruiterIdClaims = identity.Claims
             .Where(claim => IsClaimType(claim, RecruiterIdClaimType))

@@ -32,7 +32,9 @@ public sealed class MetricAggregator
         ArgumentNullException.ThrowIfNull(pairs);
 
         if (pairs.Count == 0)
+        {
             throw new ArgumentException("There are no successful outcomes to aggregate.", nameof(pairs));
+        }
 
         var macro = _metrics.ToDictionary(
             metric => metric.Name,

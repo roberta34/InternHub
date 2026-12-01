@@ -41,7 +41,9 @@ public sealed class OutcomeClassifier
         var cancelledByCaller = exception is OperationCanceledException && callerToken.IsCancellationRequested;
 
         if (cancelledByCaller)
+        {
             return false;
+        }
 
         return exception is StudentCvFeedbackProviderException providerFailure
             ? ProviderFailureKinds.TryGetValue(providerFailure.Kind, out kind)

@@ -10,7 +10,9 @@ public sealed class ManualEvaluationFactAttribute : FactAttribute
         var reason = SkipReasonFor(Environment.GetEnvironmentVariable(EnableVariable));
 
         if (reason is not null)
+        {
             Skip = reason;
+        }
     }
 
     public static string? SkipReasonFor(string? value) =>

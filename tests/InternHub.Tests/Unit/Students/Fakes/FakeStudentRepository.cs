@@ -24,10 +24,14 @@ internal sealed class FakeStudentRepository : IStudentRepository
     public bool Update(Student student)
     {
         if (!UpdateResult)
+        {
             return false;
+        }
 
         if (!_students.ContainsKey(student.Id))
+        {
             return false;
+        }
 
         _students[student.Id] = student;
         return true;

@@ -16,7 +16,9 @@ public sealed class UnconfiguredRecruiterCompanyAccessLookup(
         cancellationToken.ThrowIfCancellationRequested();
 
         if (recruiterId == Guid.Empty)
+        {
             return null;
+        }
 
         var ownsOffer = await db.Offers
             .AsNoTracking()
@@ -32,7 +34,9 @@ public sealed class UnconfiguredRecruiterCompanyAccessLookup(
         cancellationToken.ThrowIfCancellationRequested();
 
         if (companyId == Guid.Empty)
+        {
             return [];
+        }
 
         return await db.Offers
             .AsNoTracking()

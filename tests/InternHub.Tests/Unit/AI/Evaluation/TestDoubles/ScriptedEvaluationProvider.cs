@@ -59,7 +59,9 @@ internal sealed class ScriptedEvaluationProvider : IRecruiterEvaluationService
         cancellationToken.ThrowIfCancellationRequested();
 
         if (!_casesByCvText.TryGetValue(cvContent, out var evaluationCase))
+        {
             throw new ArgumentException("No dataset case has this CV text.", nameof(cvContent));
+        }
 
         var script = Perturbations.TryGetValue(evaluationCase.Id, out var perturbation) ? perturbation : Labels;
         return Task.FromResult(script(evaluationCase));

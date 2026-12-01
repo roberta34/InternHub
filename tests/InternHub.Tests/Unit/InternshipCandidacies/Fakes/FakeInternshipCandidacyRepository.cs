@@ -21,7 +21,9 @@ internal sealed class FakeInternshipCandidacyRepository : IInternshipCandidacyRe
         AddCallCount++;
 
         if (!AddResult || _candidacies.Any(existing => existing.Id == candidacy.Id))
+        {
             return false;
+        }
 
         _candidacies.Add(candidacy);
         return true;
@@ -60,11 +62,15 @@ internal sealed class FakeInternshipCandidacyRepository : IInternshipCandidacyRe
         UpdateCallCount++;
 
         if (!UpdateResult)
+        {
             return false;
+        }
 
         var index =_candidacies.FindIndex(existing => existing.Id == candidacy.Id);
         if (index < 0)
+        {
             return false;
+        }
 
         _candidacies[index] = candidacy;
         return true;

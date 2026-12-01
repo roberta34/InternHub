@@ -19,9 +19,11 @@ public sealed class Student
         string? email)
     {
         if (id == Guid.Empty)
+        {
             throw new ArgumentException(
                 "Id must not be empty.",
                 nameof(id));
+        }
 
         Id = id;
         FullName = ValidateName(fullName);
@@ -42,16 +44,20 @@ public sealed class Student
     private static string ValidateName(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             throw new ArgumentException(
                 "Full name is required.",
                 nameof(value));
+        }
 
         var v = value.Trim();
 
         if (v.Length > 200)
+        {
             throw new ArgumentException(
                 "Full name must be at most 200 characters.",
                 nameof(value));
+        }
 
         return v;
     }
@@ -59,9 +65,11 @@ public sealed class Student
     private static string ValidateEmail(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             throw new ArgumentException(
                 "Email is required.",
                 nameof(value));
+        }
 
         var v = value.Trim();
 

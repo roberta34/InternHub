@@ -25,7 +25,9 @@ public static class Endpoint
                     cancellationToken);
 
                 if (result.Status != ResultStatus.Success)
+                {
                     return result.ToFailure();
+                }
 
                 httpContext.Response.Headers["X-InternHub-AI-Provider"] =
                     executionTrace.Provider;

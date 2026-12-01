@@ -260,7 +260,9 @@ public sealed class CvFeedbackEndpointTests
             ReceivedRequirements = offerRequirements;
 
             if (exception is not null)
+            {
                 throw exception;
+            }
 
             return Task.FromResult(_result);
         }

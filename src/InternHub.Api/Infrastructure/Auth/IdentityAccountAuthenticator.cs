@@ -20,7 +20,9 @@ public sealed class IdentityAccountAuthenticator(
         ct.ThrowIfCancellationRequested();
         var user = await users.FindByEmailAsync(email);
         if (user is null || !await users.CheckPasswordAsync(user, password))
+        {
             return Result<ClaimsPrincipal>.Unauthorized(InvalidCredentialsMessage);
+        }
 
         var principal = await claimsPrincipalFactory.CreateAsync(user);
         return Result<ClaimsPrincipal>.Success(principal);

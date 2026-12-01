@@ -344,7 +344,9 @@ public sealed class CreateInternshipCandidacyEndpointTests
         db.Offers.AddRange(offers);
 
         if (candidacies is not null)
+        {
             db.InternshipCandidacies.AddRange(candidacies);
+        }
 
         await db.SaveChangesAsync();
     }

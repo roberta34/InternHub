@@ -63,17 +63,23 @@ public sealed class SuggestionAssociationMetric : ICaseMetric
         for (var start = 0; start < text.Length; start++)
         {
             if (!IsTermStart(text, start))
+            {
                 continue;
+            }
 
             var lastEnd = Math.Min(text.Length, start + MaximumTermLength);
             for (var end = start + 1; end <= lastEnd; end++)
             {
                 if (!IsTermEnd(text, end))
+                {
                     continue;
+                }
 
                 var normalized = normalizer.Normalize(text[start..end]);
                 if (skills.Contains(normalized))
+                {
                     mentioned.Add(normalized);
+                }
             }
         }
 

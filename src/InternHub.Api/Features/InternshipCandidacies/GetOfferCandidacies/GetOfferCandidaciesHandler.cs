@@ -13,8 +13,10 @@ public sealed class GetOfferCandidaciesHandler(
     public Result<IReadOnlyList<GetOfferCandidaciesResponse>> Handle(GetOfferCandidaciesQuery query)
     {
         if (offers.GetById(query.OfferId) is null)
+        {
             return Result<IReadOnlyList<GetOfferCandidaciesResponse>>.NotFound(
                 $"Offer {query.OfferId} not found.");
+        }
 
         var response = candidacies.GetByOffer(query.OfferId)
             .OrderByDescending(candidacy => candidacy.ApplicationDate)

@@ -23,7 +23,9 @@ public static class PersistenceExtensions
         var shouldClose = connection.State != System.Data.ConnectionState.Open;
 
         if (shouldClose)
+        {
             connection.Open();
+        }
 
         try
         {
@@ -97,7 +99,9 @@ public static class PersistenceExtensions
         finally
         {
             if (shouldClose)
+            {
                 connection.Close();
+            }
         }
     }
 

@@ -20,10 +20,14 @@ public sealed class InternHubClaimsFactory(
         identity.AddClaim(new Claim("sub", user.Id.ToString("D")));
 
         if (user.StudentId is Guid studentId)
+        {
             identity.AddClaim(new Claim("student_id", studentId.ToString("D")));
+        }
 
         if (user.RecruiterId is Guid recruiterId)
+        {
             identity.AddClaim(new Claim("recruiter_id", recruiterId.ToString("D")));
+        }
 
         return identity;
     }

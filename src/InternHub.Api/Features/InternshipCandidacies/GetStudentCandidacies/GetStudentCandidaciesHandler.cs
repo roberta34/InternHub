@@ -24,18 +24,24 @@ public sealed class GetStudentCandidaciesHandler(
             cancellationToken);
 
         if (access.Status == StudentAccessStatus.Unauthorized)
+        {
             return Result<IReadOnlyList<GetStudentCandidaciesResponse>>.Unauthorized(
                 access.Error ?? "Authentication is required.");
+        }
 
         if (access.Status == StudentAccessStatus.Forbidden)
+        {
             return Result<IReadOnlyList<GetStudentCandidaciesResponse>>.Forbidden(
                 access.Error ?? "Access to student candidacies is forbidden.");
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
 
         if (students.GetById(query.StudentId) is null)
+        {
             return Result<IReadOnlyList<GetStudentCandidaciesResponse>>.NotFound(
                 $"Student {query.StudentId} not found.");
+        }
 
         var response = candidacies.GetByStudent(query.StudentId)
             .OrderByDescending(candidacy => candidacy.ApplicationDate)

@@ -25,28 +25,40 @@ public sealed class ReviewCandidacyWithAiHandler(
     {
         var access = await recruiterAccess.ResolveAuthenticatedRecruiterAsync(command.User, cancellationToken);
         if (!access.IsAuthorized)
+        {
             return access.ToFailure<ReviewCandidacyWithAiResponse>();
+        }
 
         if (string.IsNullOrWhiteSpace(command.CvText))
+        {
             return Result<ReviewCandidacyWithAiResponse>.Validation("CV text must not be empty.");
+        }
 
         if (command.CvText.Length > MaximumCvLength)
+        {
             return Result<ReviewCandidacyWithAiResponse>.Validation(
                 $"CV text must not exceed {MaximumCvLength} characters.");
+        }
 
         var candidacy = candidacies.GetById(command.CandidacyId);
         if (candidacy is null)
+        {
             return Result<ReviewCandidacyWithAiResponse>.NotFound(
                 $"Candidacy {command.CandidacyId} not found.");
+        }
 
         var offer = offers.GetById(candidacy.OfferId);
         if (offer is null)
+        {
             return Result<ReviewCandidacyWithAiResponse>.NotFound(
                 $"Offer of candidacy {command.CandidacyId} not found.");
+        }
 
         if (offer.RecruiterId != access.RecruiterId)
+        {
             return Result<ReviewCandidacyWithAiResponse>.Forbidden(
                 $"Only the owning Recruiter can review candidacy {command.CandidacyId}.");
+        }
 
         RecruiterCandidacyReview review;
         try

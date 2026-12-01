@@ -103,7 +103,9 @@ public sealed class InternHubSqliteFactory : WebApplicationFactory<Program>
         base.Dispose(disposing);
 
         if (disposing)
+        {
             _connection.Dispose();
+        }
     }
 
     private sealed record TestAuthenticationOptions(
@@ -121,7 +123,9 @@ public sealed class InternHubSqliteFactory : WebApplicationFactory<Program>
         protected override Task<AuthenticateResult> HandleAuthenticateAsync()
         {
             if (!authentication.IsAuthenticated)
+            {
                 return Task.FromResult(AuthenticateResult.NoResult());
+            }
 
             var claims = authentication.StudentId is Guid studentId
                 ? new[]

@@ -15,7 +15,11 @@ public sealed class InMemoryStudentRepository : IStudentRepository
 
     public bool Update(Student student)
     {
-        if (!_store.TryGetValue(student.Id, out var current)) return false;
+        if (!_store.TryGetValue(student.Id, out var current))
+        {
+            return false;
+        }
+
         return _store.TryUpdate(student.Id, student, current);
     }
 
