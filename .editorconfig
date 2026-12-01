@@ -1,0 +1,5 @@
+root = true
+
+[*.cs]
+dotnet_style_require_braces = true
+dotnet_diagnostic.IDE0011.severity = error

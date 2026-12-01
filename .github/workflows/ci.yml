@@ -24,6 +24,9 @@ jobs:
       - name: Restore tests
         run: dotnet restore tests/InternHub.Tests/InternHub.Tests.csproj
 
+      - name: Enforce braces for if statements
+        run: dotnet format style InternHub.slnx --no-restore --verify-no-changes --diagnostics IDE0011 --severity error
+
       - name: Build API
         run: dotnet build src/InternHub.Api/InternHub.Api.csproj --configuration Release --no-restore
 
