@@ -1,6 +1,9 @@
 using FluentAssertions;
 using InternHub.Api.Features.RecruiterEvaluation;
+using InternHub.Api.Infrastructure.AI.Baseline;
 using InternHub.Api.Infrastructure.AI.Fallback;
+using InternHub.Api.Infrastructure.AI.History;
+using InternHub.Api.Infrastructure.AI.Ollama;
 using InternHub.Tests.Unit.AI.Fallback.Fakes;
 
 namespace InternHub.Tests.Unit.AI.Fallback;
@@ -19,7 +22,8 @@ public sealed class OllamaFallbackDecoratorTests
         var primary = new FakeRecruiterEvaluationService { Result = primaryResult };
         var fallback = new FakeRecruiterEvaluationService();
         var trace = new AiExecutionTrace();
-        var decorator = new OllamaFallbackDecorator(primary, fallback, trace);
+        var versionContext = new AiEvaluationVersionContext();
+        var decorator = new OllamaFallbackDecorator(primary, fallback, trace, versionContext);
 
         // Act
         var result = await decorator.AnalyzeAsync("CV", "Requirements");
@@ -30,6 +34,10 @@ public sealed class OllamaFallbackDecoratorTests
         fallback.CallCount.Should().Be(0);
         trace.Provider.Should().Be("Ollama");
         trace.FallbackUsed.Should().BeFalse();
+        versionContext.Current.Should().Be(
+            new AiEvaluationVersionMetadata(
+                "Ollama",
+                OllamaRecruiterEvaluationService.PromptVersion));
     }
 
     [Theory]
@@ -52,7 +60,8 @@ public sealed class OllamaFallbackDecoratorTests
             Result = fallbackResult
         };
         var trace = new AiExecutionTrace();
-        var decorator = new OllamaFallbackDecorator(primary, fallback, trace);
+        var versionContext = new AiEvaluationVersionContext();
+        var decorator = new OllamaFallbackDecorator(primary, fallback, trace, versionContext);
 
         // Act
         var result = await decorator.AnalyzeAsync("CV", "Requirements");
@@ -63,6 +72,10 @@ public sealed class OllamaFallbackDecoratorTests
         fallback.CallCount.Should().Be(1);
         trace.Provider.Should().Be("Baseline");
         trace.FallbackUsed.Should().BeTrue();
+        versionContext.Current.Should().Be(
+            new AiEvaluationVersionMetadata(
+                "Baseline",
+                KeywordRecruiterEvaluationService.RulesVersion));
     }
 
     [Fact]
@@ -75,7 +88,11 @@ public sealed class OllamaFallbackDecoratorTests
             ExceptionToThrow = exception
         };
         var fallback = new FakeRecruiterEvaluationService();
-        var decorator = new OllamaFallbackDecorator(primary, fallback, new AiExecutionTrace());
+        var decorator = new OllamaFallbackDecorator(
+            primary,
+            fallback,
+            new AiExecutionTrace(),
+            new AiEvaluationVersionContext());
         var action = () => decorator.AnalyzeAsync("CV", "Requirements");
 
         // Act
@@ -100,7 +117,11 @@ public sealed class OllamaFallbackDecoratorTests
             ExceptionToThrow = exception
         };
         var fallback = new FakeRecruiterEvaluationService();
-        var decorator = new OllamaFallbackDecorator(primary, fallback, new AiExecutionTrace());
+        var decorator = new OllamaFallbackDecorator(
+            primary,
+            fallback,
+            new AiExecutionTrace(),
+            new AiEvaluationVersionContext());
         var action = () => decorator.AnalyzeAsync("CV", "Requirements", cancellationToken);
 
         // Act
@@ -126,7 +147,10 @@ public sealed class OllamaFallbackDecoratorTests
             ExceptionToThrow = baselineException
         };
         var trace = new AiExecutionTrace();
-        var decorator = new OllamaFallbackDecorator(primary, fallback, trace);
+        var versionContext = new AiEvaluationVersionContext();
+        versionContext.Record("Ollama", OllamaRecruiterEvaluationService.PromptVersion);
+        trace.Provider = "Ollama";
+        var decorator = new OllamaFallbackDecorator(primary, fallback, trace, versionContext);
         var action = () => decorator.AnalyzeAsync("CV", "Requirements");
 
         // Act
@@ -136,8 +160,12 @@ public sealed class OllamaFallbackDecoratorTests
         thrownException.Which.Should().BeSameAs(baselineException);
         primary.CallCount.Should().Be(1);
         fallback.CallCount.Should().Be(1);
-        trace.Provider.Should().Be("Baseline");
-        trace.FallbackUsed.Should().BeTrue();
+        trace.Provider.Should().BeEmpty();
+        trace.FallbackUsed.Should().BeFalse();
+        versionContext.Current.Should().BeNull();
+        new AiEvaluationVersionResolver()
+            .TryResolve(trace, versionContext.Current, out _)
+            .Should().BeFalse();
     }
 
     public static TheoryData<Exception> EligibleExceptions =>

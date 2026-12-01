@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using FluentAssertions;
 using InternHub.Api.Features.StudentCvFeedback;
+using InternHub.Api.Infrastructure.AI.Fallback;
+using InternHub.Api.Infrastructure.AI.History;
 using InternHub.Api.Infrastructure.AI.Ollama;
 using Microsoft.Extensions.Configuration;
 
@@ -25,7 +27,12 @@ public sealed class OllamaRecruiterEvaluationServiceTests
                   "summary": "Good match."
                 }
                 """));
-        var service = CreateService(handler);
+        var trace = new AiExecutionTrace();
+        var versionContext = new AiEvaluationVersionContext();
+        var service = new ProviderTraceDecorator(
+            CreateService(handler),
+            trace,
+            versionContext);
 
         // Act
         var result = await service.AnalyzeAsync("C# developer", "C#, Docker");
@@ -38,6 +45,12 @@ public sealed class OllamaRecruiterEvaluationServiceTests
             Suggestions = (IReadOnlyList<string>)["Study Docker."],
             Summary = "Good match."
         });
+        trace.Provider.Should().Be("Ollama");
+        trace.FallbackUsed.Should().BeFalse();
+        versionContext.Current.Should().Be(
+            new AiEvaluationVersionMetadata(
+                "Ollama",
+                OllamaRecruiterEvaluationService.PromptVersion));
     }
 
     [Fact]

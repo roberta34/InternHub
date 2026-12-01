@@ -5,6 +5,7 @@ using InternHub.Api.Features.Offers;
 using InternHub.Api.Features.Students.GetStudentById;
 using InternHub.Api.Features.Students.GetStudents;
 using InternHub.Api.Infrastructure.Auth;
+using InternHub.Api.Infrastructure.AI.History;
 using InternHub.Api.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,6 +25,7 @@ var featureModules = typeof(IFeatureModule).Assembly
     .ToArray();
 
 builder.Services.AddPersistence(builder.Configuration);
+builder.Services.AddAiEvaluationHistoryExpirationCleanup(builder.Configuration);
 builder.Services.AddAuthFeatures();
 builder.Services.AddSingleton<TimeProvider>(TimeProvider.System);
 builder.Services.AddStudentFeatures();

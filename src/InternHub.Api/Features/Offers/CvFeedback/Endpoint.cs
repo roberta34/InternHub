@@ -17,7 +17,11 @@ public static class Endpoint
                 CancellationToken cancellationToken) =>
             {
                 var result = await handler.HandleAsync(
-                    new CvFeedbackCommand(offerId, request.CvText),
+                    new CvFeedbackCommand(
+                        offerId,
+                        request.CvText,
+                        request.SaveToHistory),
+                    httpContext.User,
                     cancellationToken);
 
                 if (result.Status != ResultStatus.Success)

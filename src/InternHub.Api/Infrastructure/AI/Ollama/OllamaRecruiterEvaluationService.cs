@@ -11,7 +11,7 @@ public sealed class OllamaRecruiterEvaluationService(
     HttpClient httpClient,
     IConfiguration configuration) : IRecruiterEvaluationService, IStudentCvFeedbackService
 {
-    private const string PromptVersion = "internhub-student-cv-feedback-v2";
+    public const string PromptVersion = "internhub-student-cv-feedback-v2";
     private const string GeneratePath = "/api/generate";
 
     public async Task<RecruiterEvaluationResult> AnalyzeAsync(

@@ -62,6 +62,28 @@ public sealed class CvFeedbackEndpointTests
     }
 
     [Fact]
+    public async Task Given_RecruiterOptsIn_When_RequestingCvFeedback_Then_ReturnsForbiddenBeforeCallingEvaluator()
+    {
+        // Arrange
+        var evaluator = new FakeRecruiterEvaluationService();
+        using var factory = CreateFactory(evaluator);
+        using var client = factory.CreateClient();
+        var offer = await SeedOffer(factory);
+
+        // Act
+        using var response = await client.PostAsJsonAsync(
+            $"/api/v1/offers/{offer.Id}/cv-feedback",
+            new { cvText = "Synthetic CV content.", saveToHistory = true });
+        var error = await response.Content.ReadAsStringAsync();
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        error.Should().Contain("student");
+        evaluator.Calls.Should().Be(0);
+        await AssertOnlyOfferIsPersisted(factory, offer.Id);
+    }
+
+    [Fact]
     public async Task Given_MissingOffer_When_RequestingCvFeedback_Then_ReturnsNotFoundWithoutCallingEvaluatorOrChangingDatabase()
     {
         // Arrange
