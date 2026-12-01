@@ -1,0 +1,270 @@
+using FluentAssertions;
+using InternHub.Api.Domain.AIHistory;
+using InternHub.Api.Domain.Auth;
+using InternHub.Api.Domain.InternshipCandidacies;
+using InternHub.Api.Domain.Notifications;
+using InternHub.Api.Domain.Offers;
+using InternHub.Api.Infrastructure.Persistence;
+using InternHub.Domain.Students;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.EntityFrameworkCore;
+
+namespace InternHub.Tests.Integration.Persistence;
+
+[Collection("Integration")]
+public sealed class SqliteMigrationBaselineTests
+{
+    private static readonly DateTime Timestamp =
+        new(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc);
+
+    [Fact]
+    public async Task Given_PopulatedDatabaseCopy_When_BaselinedRepeatedly_Then_PreservesDataAndRecordsInitialOnce()
+    {
+        using var files = new SqliteDatabaseFiles();
+        await CreatePopulatedDatabaseAsync(files.SourceConnectionString);
+        File.Copy(files.SourcePath, files.WorkingPath);
+
+        using (var db = files.CreateWorkingContext())
+        {
+            db.MigrateAndBaseline();
+            db.MigrateAndBaseline();
+
+            (await db.Database.GetAppliedMigrationsAsync())
+                .Should().ContainSingle()
+                .Which.Should().EndWith("_Initial");
+
+            (await db.Offers.CountAsync()).Should().Be(1);
+            (await db.Students.CountAsync()).Should().Be(1);
+            (await db.InternshipCandidacies.CountAsync()).Should().Be(1);
+            (await db.Users.CountAsync()).Should().Be(1);
+            (await db.Roles.CountAsync()).Should().Be(1);
+            (await db.UserRoles.CountAsync()).Should().Be(1);
+            (await db.UserClaims.CountAsync()).Should().Be(1);
+            (await db.UserLogins.CountAsync()).Should().Be(1);
+            (await db.UserTokens.CountAsync()).Should().Be(1);
+            (await db.RoleClaims.CountAsync()).Should().Be(1);
+            (await db.NotificationOutboxEntries.CountAsync()).Should().Be(1);
+            (await db.AiEvaluationHistories.CountAsync()).Should().Be(1);
+
+            (await db.AiEvaluationHistories.SingleAsync())
+                .Provider.Should().Be("offline-baseline");
+            (await db.Offers.SingleAsync()).Title.Should().Be("Migration Test Offer");
+            (await db.Students.SingleAsync()).Email.Should().Be("student@example.test");
+
+            await AssertIndexExistsAsync(
+                db,
+                "IX_InternshipCandidacies_StudentId_OfferId");
+            await AssertIndexExistsAsync(
+                db,
+                "IX_AiEvaluationHistories_StudentId_EvaluatedAtUtc");
+            await AssertIndexExistsAsync(
+                db,
+                "IX_AiEvaluationHistories_ExpiresAtUtc");
+        }
+    }
+
+    [Fact]
+    public async Task Given_PopulatedDatabaseCopy_When_RollingBackMigration_Then_RestoresBackupExactly()
+    {
+        using var files = new SqliteDatabaseFiles();
+        await CreatePopulatedDatabaseAsync(files.SourceConnectionString);
+        File.Copy(files.SourcePath, files.BackupPath);
+        File.Copy(files.SourcePath, files.WorkingPath);
+        var originalHash = await ComputeHashAsync(files.BackupPath);
+
+        using (var db = files.CreateWorkingContext())
+        {
+            db.MigrateAndBaseline();
+            (await db.Database.GetAppliedMigrationsAsync()).Should().ContainSingle();
+        }
+
+        File.Copy(files.BackupPath, files.WorkingPath, overwrite: true);
+
+        (await ComputeHashAsync(files.WorkingPath)).Should().Be(originalHash);
+        using var restoredDb = files.CreateWorkingContext();
+        (await restoredDb.Offers.CountAsync()).Should().Be(1);
+        (await restoredDb.Students.CountAsync()).Should().Be(1);
+        (await restoredDb.InternshipCandidacies.CountAsync()).Should().Be(1);
+        (await restoredDb.Users.CountAsync()).Should().Be(1);
+        (await restoredDb.Roles.CountAsync()).Should().Be(1);
+        (await restoredDb.UserRoles.CountAsync()).Should().Be(1);
+        (await restoredDb.UserClaims.CountAsync()).Should().Be(1);
+        (await restoredDb.UserLogins.CountAsync()).Should().Be(1);
+        (await restoredDb.UserTokens.CountAsync()).Should().Be(1);
+        (await restoredDb.RoleClaims.CountAsync()).Should().Be(1);
+        (await restoredDb.NotificationOutboxEntries.CountAsync()).Should().Be(1);
+        (await restoredDb.AiEvaluationHistories.CountAsync()).Should().Be(1);
+        (await restoredDb.Database.GetAppliedMigrationsAsync()).Should().BeEmpty();
+    }
+
+    private static async Task CreatePopulatedDatabaseAsync(string connectionString)
+    {
+        var options = new DbContextOptionsBuilder<InternHubDbContext>()
+            .UseSqlite(connectionString)
+            .Options;
+
+        await using var db = new InternHubDbContext(options);
+        await db.Database.EnsureCreatedAsync();
+
+        var studentId = Guid.NewGuid();
+        var student = new Student(studentId, "Migration Test Student", "student@example.test");
+        var offer = new Offer(
+            "Migration Test Offer",
+            "Example Company",
+            "C#, SQLite",
+            Timestamp.AddDays(10),
+            1);
+        var candidacy = new InternshipCandidacy(
+            Guid.NewGuid(),
+            studentId,
+            offer.Id,
+            Timestamp,
+            InternshipCandidacyStatus.Submitted);
+        var user = new ApplicationUser
+        {
+            Id = Guid.NewGuid(),
+            UserName = "migration-test",
+            NormalizedUserName = "MIGRATION-TEST",
+            Email = "student@example.test",
+            NormalizedEmail = "STUDENT@EXAMPLE.TEST",
+            StudentId = studentId
+        };
+        var role = new IdentityRole<Guid>
+        {
+            Id = Guid.NewGuid(),
+            Name = "Student",
+            NormalizedName = "STUDENT"
+        };
+        var history = AiEvaluationHistory.Create(
+            studentId,
+            offer.Id,
+            "offline-baseline",
+            "prompt-test",
+            new string('b', 64),
+            1,
+            ["c#"],
+            ["sql"],
+            Timestamp,
+            Timestamp.AddDays(30),
+            "consent-test");
+
+        history.Status.Should().Be(InternHub.Api.Features.Shared.ResultStatus.Success);
+        db.Students.Add(student);
+        db.Offers.Add(offer);
+        db.InternshipCandidacies.Add(candidacy);
+        db.Users.Add(user);
+        db.Roles.Add(role);
+        db.UserRoles.Add(new IdentityUserRole<Guid>
+        {
+            UserId = user.Id,
+            RoleId = role.Id
+        });
+        db.UserClaims.Add(new IdentityUserClaim<Guid>
+        {
+            UserId = user.Id,
+            ClaimType = "permission",
+            ClaimValue = "view"
+        });
+        db.UserLogins.Add(new IdentityUserLogin<Guid>
+        {
+            UserId = user.Id,
+            LoginProvider = "synthetic",
+            ProviderKey = "migration-test",
+            ProviderDisplayName = "Synthetic"
+        });
+        db.UserTokens.Add(new IdentityUserToken<Guid>
+        {
+            UserId = user.Id,
+            LoginProvider = "synthetic",
+            Name = "migration-test",
+            Value = "synthetic-token"
+        });
+        db.RoleClaims.Add(new IdentityRoleClaim<Guid>
+        {
+            RoleId = role.Id,
+            ClaimType = "permission",
+            ClaimValue = "view"
+        });
+        db.NotificationOutboxEntries.Add(
+            NotificationOutboxEntry.ShortlistedCandidacyWithdrawn(
+                Guid.NewGuid(),
+                candidacy.Id,
+                offer.Id,
+                studentId,
+                Timestamp));
+        db.AiEvaluationHistories.Add(history.Value!);
+
+        await db.SaveChangesAsync();
+    }
+
+    private static async Task AssertIndexExistsAsync(
+        InternHubDbContext db,
+        string indexName)
+    {
+        await db.Database.OpenConnectionAsync();
+        var connection = db.Database.GetDbConnection();
+        try
+        {
+            await using var command = connection.CreateCommand();
+            command.CommandText =
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = @name;";
+            var parameter = command.CreateParameter();
+            parameter.ParameterName = "@name";
+            parameter.Value = indexName;
+            command.Parameters.Add(parameter);
+
+            Convert.ToInt32(await command.ExecuteScalarAsync()).Should().Be(1);
+        }
+        finally
+        {
+            await db.Database.CloseConnectionAsync();
+        }
+    }
+
+    private static async Task<string> ComputeHashAsync(string path)
+    {
+        await using var stream = File.OpenRead(path);
+        var hash = await System.Security.Cryptography.SHA256.HashDataAsync(stream);
+        return Convert.ToHexString(hash);
+    }
+
+    private sealed class SqliteDatabaseFiles : IDisposable
+    {
+        private readonly string _directory = Path.Combine(
+            Path.GetTempPath(),
+            $"internhub-migration-{Guid.NewGuid():N}");
+
+        public SqliteDatabaseFiles()
+        {
+            Directory.CreateDirectory(_directory);
+        }
+
+        public string SourcePath => Path.Combine(_directory, "source.db");
+        public string BackupPath => Path.Combine(_directory, "backup.db");
+        public string WorkingPath => Path.Combine(_directory, "working.db");
+
+        public string SourceConnectionString =>
+            $"Data Source={SourcePath};Pooling=False";
+
+        public InternHubDbContext CreateWorkingContext()
+        {
+            var options = new DbContextOptionsBuilder<InternHubDbContext>()
+                .UseSqlite($"Data Source={WorkingPath};Pooling=False")
+                .Options;
+
+            return new InternHubDbContext(options);
+        }
+
+        public void Dispose()
+        {
+            foreach (var path in new[] { SourcePath, BackupPath, WorkingPath })
+            {
+                File.Delete(path);
+                File.Delete($"{path}-wal");
+                File.Delete($"{path}-shm");
+            }
+
+            Directory.Delete(_directory);
+        }
+    }
+}
