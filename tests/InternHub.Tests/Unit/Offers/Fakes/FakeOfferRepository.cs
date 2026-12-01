@@ -16,7 +16,9 @@ internal sealed class FakeOfferRepository : IOfferRepository
     public bool Add(Offer offer)
     {
         if (!AddResult)
+        {
             return false;
+        }
 
         AddedOffers.Add(offer);
         Offers.Add(offer);
@@ -37,7 +39,9 @@ internal sealed class FakeOfferRepository : IOfferRepository
         UpdateCallCount++;
 
         if (UpdateException is not null)
+        {
             throw UpdateException;
+        }
 
         return UpdateResult && Offers.Any(existing => existing.Id == offer.Id);
     }

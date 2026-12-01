@@ -22,18 +22,24 @@ public sealed class GetStudentCandidacySummaryHandler(
             cancellationToken);
 
         if (access.Status == StudentAccessStatus.Unauthorized)
+        {
             return Result<GetStudentCandidacySummaryResponse>.Unauthorized(
                 access.Error ?? "Authentication is required.");
+        }
 
         if (access.Status == StudentAccessStatus.Forbidden)
+        {
             return Result<GetStudentCandidacySummaryResponse>.Forbidden(
                 access.Error ?? "Access to student candidacy summary is forbidden.");
+        }
 
         cancellationToken.ThrowIfCancellationRequested();
 
         if (students.GetById(query.StudentId) is null)
+        {
             return Result<GetStudentCandidacySummaryResponse>.NotFound(
                 $"Student {query.StudentId} not found.");
+        }
 
         var studentCandidacies = candidacies.GetByStudent(query.StudentId);
 

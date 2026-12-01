@@ -68,7 +68,9 @@ public sealed class IdentityStudentAccountRegistration(
         {
             await transaction.RollbackAsync(CancellationToken.None);
             if (createUserResult.Errors.Any(IsDuplicateEmailError))
+            {
                 return Result<RegisteredAccount>.Conflict(DuplicateEmailMessage);
+            }
 
             return Result<RegisteredAccount>.Validation(GetIdentityErrorMessage(createUserResult));
         }

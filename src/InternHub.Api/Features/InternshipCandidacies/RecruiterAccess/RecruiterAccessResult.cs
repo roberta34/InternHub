@@ -29,7 +29,9 @@ public sealed class RecruiterAccessResult
     public static RecruiterAccessResult Authorized(Guid recruiterId)
     {
         if (recruiterId == Guid.Empty)
+        {
             throw new ArgumentException("RecruiterId must not be empty.", nameof(recruiterId));
+        }
 
         return new RecruiterAccessResult(RecruiterAccessStatus.Authorized, recruiterId, null);
     }
@@ -44,7 +46,9 @@ public sealed class RecruiterAccessResult
     public Result<T> ToFailure<T>()
     {
         if (IsAuthorized)
+        {
             throw new InvalidOperationException("An authorized access is not a failure.");
+        }
 
         return Failures<T>.ByStatus[Status](Error!);
     }

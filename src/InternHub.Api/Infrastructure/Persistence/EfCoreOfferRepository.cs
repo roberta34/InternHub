@@ -30,7 +30,9 @@ public sealed class EfCoreOfferRepository(InternHubDbContext db) : IOfferReposit
     {
         var exists = db.Offers.Any(o => o.Id == offer.Id);
         if (!exists)
+        {
             return false;
+        }
 
         db.Offers.Update(offer);
 
@@ -50,7 +52,9 @@ public sealed class EfCoreOfferRepository(InternHubDbContext db) : IOfferReposit
     {
         var offer = db.Offers.FirstOrDefault(o => o.Id == id);
         if (offer is null)
+        {
             return false;
+        }
 
         db.Offers.Remove(offer);
         db.SaveChanges();

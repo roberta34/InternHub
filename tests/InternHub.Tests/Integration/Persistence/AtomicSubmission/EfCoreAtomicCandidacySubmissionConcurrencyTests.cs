@@ -309,7 +309,9 @@ public sealed class EfCoreAtomicCandidacySubmissionConcurrencyTests
             .UseSqlite(ConnectionString(databasePath));
 
         if (observer is not null)
+        {
             optionsBuilder.AddInterceptors(observer.Transaction);
+        }
 
         var options = optionsBuilder.Options;
         return new InternHubDbContext(options);

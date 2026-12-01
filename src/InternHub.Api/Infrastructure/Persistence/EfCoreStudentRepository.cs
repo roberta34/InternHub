@@ -49,7 +49,9 @@ public sealed class EfCoreStudentRepository(InternHubDbContext db) : IStudentRep
     {
         var exists = db.Students.Any(s => s.Id == student.Id);
         if (!exists)
+        {
             return false;
+        }
 
         db.Students.Update(student);
         try
@@ -69,7 +71,9 @@ public sealed class EfCoreStudentRepository(InternHubDbContext db) : IStudentRep
     {
         var student = db.Students.FirstOrDefault(s => s.Id == id);
         if (student is null)
+        {
             return false;
+        }
 
         db.Students.Remove(student);
         db.SaveChanges();

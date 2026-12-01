@@ -39,12 +39,16 @@ public static class SkillExcerptLocator
             foreach (Match match in TermPattern(term).Matches(text))
             {
                 if (claimed.AsSpan(match.Index, match.Length).Contains(true))
+                {
                     continue;
+                }
 
                 claimed.AsSpan(match.Index, match.Length).Fill(true);
 
                 if (wanted.Contains(term))
+                {
                     excerpts.TryAdd(term, Excerpt(text, match));
+                }
             }
         }
 

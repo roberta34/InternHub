@@ -38,36 +38,50 @@ fix/internship-candidacy-deadline-validation
 
 #### Prerequisites
 
-- .NET SDK 10
+- .NET 11 SDK
 
 #### Build
 
 From the repository root:
 
 ```bash
-dotnet build
+dotnet build InternHub.slnx
 ```
 
 #### Run the API
 
 ```bash
-dotnet run --project ./src/InternHub.Api/InternHub.Api.csproj
+dotnet run --project src/InternHub.Api/InternHub.Api.csproj
 ```
 
 The API address will be displayed in the terminal after the application starts.
 
-The current implementation uses in-memory repositories, so stored Students and Offers are reset when the application is restarted.
+The API persists data in SQLite using EF Core. By default it uses
+`Data Source=internhub.db`; override the `ConnectionStrings:InternHub`
+configuration value to use another database file. The database is not reset
+when the API restarts. On startup, EF Core applies pending migrations. Fresh
+databases are created from the initial migration; populated databases are
+baselined only after their existing schema is checked.
+
+Before upgrading a populated database, back it up and follow
+[Database schema updates](docs/DatabaseSchemaUpdates.md). That guide includes
+legacy Identity/index repairs, verification queries, and the database restore
+rollback procedure. Do not delete `internhub.db` as a migration strategy.
 
 #### Run Tests
 
 ```bash
-dotnet test ./tests/InternHub.Tests/InternHub.Tests.csproj
+dotnet test tests/InternHub.Tests/InternHub.Tests.csproj
 ```
+
+The unit and integration tests use synthetic data and local SQLite; they do not
+require an Ollama service. Two opt-in manual AI-provider evaluation tests are
+skipped by default.
 
 #### Run Tests with Coverage
 
 ```bash
-dotnet test ./tests/InternHub.Tests/InternHub.Tests.csproj --collect:"XPlat Code Coverage" --results-directory ./TestResults
+dotnet test tests/InternHub.Tests/InternHub.Tests.csproj --collect:"XPlat Code Coverage" --results-directory TestResults
 ```
 
 This creates a `coverage.cobertura.xml` report under a generated `TestResults/<GUID>/` folder. The same command is used in CI and the coverage file is uploaded as a workflow artifact.

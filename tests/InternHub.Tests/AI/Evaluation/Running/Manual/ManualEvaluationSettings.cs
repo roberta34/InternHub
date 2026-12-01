@@ -35,7 +35,9 @@ public sealed record ManualEvaluationSettings(
     private static int ParseRuns(string? value)
     {
         if (string.IsNullOrWhiteSpace(value))
+        {
             return DefaultRunsPerCase;
+        }
 
         return int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var runs) && runs >= 1
             ? runs

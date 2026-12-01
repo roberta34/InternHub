@@ -17,19 +17,27 @@ public sealed class InternshipCandidacy
         InternshipCandidacyStatus status)
     {
         if (id == Guid.Empty)
+        {
             throw new ArgumentException("Id must not be empty.", nameof(id));
+        }
 
         if (studentId == Guid.Empty)
+        {
             throw new ArgumentException("StudentId must not be empty.", nameof(studentId));
+        }
 
         if (offerId == Guid.Empty)
+        {
             throw new ArgumentException("OfferId must not be empty.", nameof(offerId));
+        }
 
         if (!Enum.IsDefined(status))
+        {
             throw new ArgumentOutOfRangeException(
                 nameof(status),
                 status,
                 "Status must be a defined InternshipCandidacyStatus value.");
+        }
 
         Id = id;
         StudentId = studentId;
@@ -47,7 +55,9 @@ public sealed class InternshipCandidacy
     public bool Shortlist()
     {
         if (Status != InternshipCandidacyStatus.Submitted)
+        {
             return false;
+        }
 
         Status = InternshipCandidacyStatus.Shortlisted;
         return true;
@@ -56,7 +66,9 @@ public sealed class InternshipCandidacy
     public bool Accept(bool hasAvailableSlot)
     {
         if (!IsOpenForTransition())
+        {
             return false;
+        }
 
         Status = hasAvailableSlot
             ? InternshipCandidacyStatus.Accepted
@@ -67,7 +79,9 @@ public sealed class InternshipCandidacy
     public bool Reject()
     {
         if (!IsOpenForTransition())
+        {
             return false;
+        }
 
         Status = InternshipCandidacyStatus.Rejected;
         return true;
@@ -76,7 +90,9 @@ public sealed class InternshipCandidacy
     public bool Withdraw()
     {
         if (!IsOpenForTransition())
+        {
             return false;
+        }
 
         Status = InternshipCandidacyStatus.Withdrawn;
         return true;

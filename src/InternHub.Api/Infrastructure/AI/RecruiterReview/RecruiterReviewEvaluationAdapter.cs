@@ -45,7 +45,9 @@ public sealed class RecruiterReviewEvaluationAdapter(
         }
 
         if (evaluation?.MatchedSkills is null || evaluation.MissingSkills is null)
+        {
             throw new RecruiterCandidacyReviewProviderException(UnavailableMessage);
+        }
 
         var excerpts = SkillExcerptLocator.Locate(cvText, evaluation.MatchedSkills);
         var reportedMatched = Distinct(evaluation.MatchedSkills);

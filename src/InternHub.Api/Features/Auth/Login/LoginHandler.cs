@@ -14,7 +14,9 @@ public sealed class LoginHandler(IAccountAuthenticator authenticator) : ILoginHa
         var password = command.Password;
 
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+        {
             return Result<ClaimsPrincipal>.Validation("Email and password are required.");
+        }
 
         var result = await authenticator.AuthenticateAsync(email, password, ct);
 

@@ -8,7 +8,9 @@ public sealed class CreateOfferHandler(IOfferRepository offers) : ICreateOfferHa
     public Result<CreateOfferResponse> Handle(CreateOfferCommand command)
     {
         if (!command.RecruiterId.HasValue || command.RecruiterId == Guid.Empty)
+        {
             return Result<CreateOfferResponse>.Unauthorized("Recruiter authentication is required.");
+        }
 
         var offerResult = Offer.Create(
             command.Title,
@@ -19,13 +21,17 @@ public sealed class CreateOfferHandler(IOfferRepository offers) : ICreateOfferHa
             command.RecruiterId);
 
         if (offerResult.Status != ResultStatus.Success)
+        {
             return Result<CreateOfferResponse>.Validation(offerResult.Error!);
+        }
 
         var offer = offerResult.Value!;
 
         if (!offers.Add(offer))
+        {
             return Result<CreateOfferResponse>.Conflict(
                 $"Offer {offer.Id} already exists.");
+        }
 
         return Result<CreateOfferResponse>.Success(
             new CreateOfferResponse(

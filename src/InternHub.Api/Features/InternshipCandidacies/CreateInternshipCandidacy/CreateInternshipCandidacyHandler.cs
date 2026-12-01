@@ -11,8 +11,10 @@ public sealed class CreateInternshipCandidacyHandler(
         CancellationToken cancellationToken)
     {
         if (command.StudentId == Guid.Empty || command.OfferId == Guid.Empty)
+        {
             return Result<CreateInternshipCandidacyResponse>.Validation(
                 "StudentId and OfferId must not be empty.");
+        }
 
         var result = await submission.SubmitAsync(
             command.StudentId,

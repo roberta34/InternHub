@@ -26,7 +26,9 @@ public class InMemoryOfferRepository : IOfferRepository
     public bool Update(Offer offer)
     {
         if (!_offers.TryGetValue(offer.Id, out var currentOffer))
+        {
             return false;
+        }
 
         return _offers.TryUpdate(
             offer.Id,

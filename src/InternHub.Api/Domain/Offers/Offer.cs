@@ -35,7 +35,9 @@ public class Offer
     {
         var error = Validate(title, companyName, requirements, maximumAvailableSlots);
         if (error is not null)
+        {
             throw new ArgumentException(error);
+        }
 
         Id = Guid.NewGuid();
         Title = title;
@@ -57,13 +59,17 @@ public class Offer
         Guid? recruiterId)
     {
         if (!recruiterId.HasValue || recruiterId == Guid.Empty)
+        {
             throw new ArgumentException(
                 "A valid authenticated Recruiter is required.",
                 nameof(recruiterId));
+        }
 
         var error = Validate(title, companyName, requirements, maximumAvailableSlots);
         if (error is not null)
+        {
             throw new ArgumentException(error);
+        }
 
         Id = Guid.NewGuid();
         Title = title;
@@ -85,8 +91,10 @@ public class Offer
         Guid? recruiterId = null)
     {
         if (!recruiterId.HasValue || recruiterId == Guid.Empty)
+        {
             return Result<Offer>.Unauthorized(
                 "A valid authenticated Recruiter is required.");
+        }
 
         var error = Validate(
             title,
@@ -95,7 +103,9 @@ public class Offer
             maximumAvailableSlots);
 
         if (error is not null)
+        {
             return Result<Offer>.Validation(error);
+        }
 
         var offer = new Offer(
             title,
@@ -124,7 +134,9 @@ public class Offer
             maximumAvailableSlots);
 
         if (error is not null)
+        {
             throw new ArgumentException(error);
+        }
 
         Title = title;
         CompanyName = companyName;
@@ -151,11 +163,15 @@ public class Offer
             maximumAvailableSlots);
 
         if (error is not null)
+        {
             return Result<Offer>.Validation(error);
+        }
 
         if (maximumAvailableSlots < acceptedCount)
+        {
             return Result<Offer>.Conflict(
                 $"Maximum available slots cannot be lower than the accepted candidacy count ({acceptedCount}).");
+        }
 
         Update(
             title,
@@ -174,16 +190,24 @@ public class Offer
         int maximumAvailableSlots)
     {
         if (string.IsNullOrWhiteSpace(title))
+        {
             return "Title is required.";
+        }
 
         if (string.IsNullOrWhiteSpace(companyName))
+        {
             return "Company name is required.";
+        }
 
         if (string.IsNullOrWhiteSpace(requirements))
+        {
             return "Requirements are required.";
+        }
 
         if (maximumAvailableSlots <= 0)
+        {
             return "Maximum available slots must be greater than 0.";
+        }
 
         return null;
     }
@@ -191,7 +215,9 @@ public class Offer
     public void Close()
     {
         if (IsClosed)
+        {
             return;
+        }
 
         IsClosed = true;
         Version++;

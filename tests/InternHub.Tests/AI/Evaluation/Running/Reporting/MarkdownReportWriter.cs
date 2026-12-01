@@ -80,7 +80,9 @@ public static class MarkdownReportWriter
         markdown.AppendLine("|---|---|");
 
         foreach (var kind in Enum.GetValues<OutcomeKind>())
+        {
             markdown.AppendLine($"| {kind} | {report.OutcomeCounts[kind].ToString(CultureInfo.InvariantCulture)} |");
+        }
 
         markdown.AppendLine($"| Total | {report.TotalCalls.ToString(CultureInfo.InvariantCulture)} |");
         markdown.AppendLine();
@@ -137,7 +139,9 @@ public static class MarkdownReportWriter
         markdown.AppendLine("|---|---|---|");
 
         foreach (var name in MicroMacroMetricNames)
+        {
             markdown.AppendLine($"| {name} | {Format(MicroValues[name](aggregate))} | {Format(aggregate.Macro[name])} |");
+        }
 
         markdown.AppendLine();
         WriteMacroTable(markdown, aggregate, MetricKind.Semantic);
@@ -150,7 +154,9 @@ public static class MarkdownReportWriter
 
         foreach (var metric in aggregate.Macro.Where(metric =>
                      aggregate.Kinds[metric.Key] == kind && !MicroValues.ContainsKey(metric.Key)))
+        {
             markdown.AppendLine($"| {metric.Key} | {Format(metric.Value)} |");
+        }
 
         markdown.AppendLine();
     }
@@ -226,8 +232,10 @@ public static class MarkdownReportWriter
         markdown.AppendLine("|---|---|---|---|");
 
         foreach (var failure in failures)
+        {
             markdown.AppendLine(
                 $"| {failure.CaseId} | {failure.Category} | {failure.Run.ToString(CultureInfo.InvariantCulture)} | {failure.Kind} |");
+        }
     }
 
     private static string Format(double? value) =>

@@ -14,12 +14,16 @@ public static class RecruiterSeeder
         CancellationToken ct = default)
     {
         if (!environment.IsDevelopment() && !environment.IsEnvironment("Testing"))
+        {
             return;
+        }
 
         var email = configuration["Seed:Recruiter:Email"];
         var password = configuration["Seed:Recruiter:Password"];
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
+        {
             return;
+        }
 
         ct.ThrowIfCancellationRequested();
         using var scope = services.CreateScope();
@@ -53,8 +57,10 @@ public static class RecruiterSeeder
         else
         {
             if (user.StudentId is not null)
+            {
                 throw new InvalidOperationException(
                     "The configured recruiter email belongs to a student account.");
+            }
 
             if (user.RecruiterId is null)
             {

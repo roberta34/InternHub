@@ -439,7 +439,9 @@ public sealed class EfCoreAtomicCandidacyDecisionConcurrencyTests
         private void CountAttempt()
         {
             if (Interlocked.Increment(ref _attempts) >= signalAtAttempt)
+            {
                 SignalledAttempt.TrySetResult(true);
+            }
         }
     }
 

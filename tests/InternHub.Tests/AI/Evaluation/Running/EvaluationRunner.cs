@@ -34,7 +34,9 @@ public sealed class EvaluationRunner
         EnsureConfigured(requiredSettings);
 
         if (context.RunsPerCase < 1)
+        {
             throw new ArgumentOutOfRangeException(nameof(context), context.RunsPerCase, "RunsPerCase must be at least 1.");
+        }
 
         var outcomes = new List<ProviderRunOutcome>();
 
@@ -46,7 +48,9 @@ public sealed class EvaluationRunner
                 outcomes.Add(outcome);
 
                 if (outcomes.Count == 1 && outcome.Kind == OutcomeKind.InfrastructureUnavailable)
+                {
                     return BuildReport(dataset, context, outcomes, stoppedAfterFirstUnavailableCall: true);
+                }
             }
         }
 
@@ -61,8 +65,10 @@ public sealed class EvaluationRunner
             .ToList();
 
         if (missingKeys.Count > 0)
+        {
             throw new EvaluationSetupException(
                 $"Evaluation setup is incomplete. Missing configuration value(s): {string.Join(", ", missingKeys)}. No provider call was made.");
+        }
     }
 
     private async Task<ProviderRunOutcome> RunOnceAsync(
