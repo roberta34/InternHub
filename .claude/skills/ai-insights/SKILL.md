@@ -134,6 +134,7 @@ public static class AdditiveSmoothing
 - Endpoint tests use a **minimal host** that registers only authentication for tests, authorization, `TimeProvider`, the `DbContext` on the test connection and this module (`RegisterServices` + `MapEndpoints` on `/api/v1`). One smoke test may use the existing production-host factory, unchanged, to prove the module is discovered.
 - Privacy assertions check the raw JSON body for identifiers and seeded values.
 - Synthetic identifiers and skills only. Never real CV text or secrets.
+- Offline evaluation datasets: any skill whose estimate is measured needs at least `MinimumCohortSize` distinct contributors, otherwise it is (correctly) suppressed and there is nothing to measure. Expected values are hand-computed, written as literals and explained in `docs/AIInsightsOfflineEvaluation.md`.
 - To reverse an array write `Enumerable.Reverse(items)`: on C# 14 `items.Reverse()` binds to the in-place `MemoryExtensions.Reverse(Span<T>)`, which returns `void`.
 
 ## 9. Verification after every stage
