@@ -29,9 +29,9 @@ public sealed class SqliteMigrationBaselineTests
             db.MigrateAndBaseline();
             db.MigrateAndBaseline();
 
-            (await db.Database.GetAppliedMigrationsAsync())
-                .Should().ContainSingle()
-                .Which.Should().EndWith("_Initial");
+            var appliedMigrations = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
+            appliedMigrations.Should().Equal(db.Database.GetMigrations());
+            appliedMigrations[0].Should().EndWith("_Initial");
 
             (await db.Offers.CountAsync()).Should().Be(1);
             (await db.Students.CountAsync()).Should().Be(1);
@@ -75,7 +75,7 @@ public sealed class SqliteMigrationBaselineTests
         using (var db = files.CreateWorkingContext())
         {
             db.MigrateAndBaseline();
-            (await db.Database.GetAppliedMigrationsAsync()).Should().ContainSingle();
+            (await db.Database.GetAppliedMigrationsAsync()).Should().Equal(db.Database.GetMigrations());
         }
 
         File.Copy(files.BackupPath, files.WorkingPath, overwrite: true);
