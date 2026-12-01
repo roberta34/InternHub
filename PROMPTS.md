@@ -44,7 +44,7 @@ This log distinguishes **skill instructions used**, **the tool identified in the
 
 ### Interaction 3 — Generate Student handler unit tests
 
-**Recorded tool:** GitHub Copilot Agent  
+**Recorded tool:** GitHub Copilot Agent
 **Skill:** `.claude/skills/unit-testing/SKILL.md`
 
 **Prompt summary:** Generate xUnit + FluentAssertions 7.x tests for `CreateStudentHandler`, `GetStudentByIdHandler` and `GetStudentsHandler` using the real interfaces, deterministic input, a hand-written fake and scoped coverage.
@@ -817,3 +817,18 @@ All three P2 tasks were implemented independently, using skill-guided code gener
 **Skill change:** None. The skill was followed; the user’s standing instruction prohibits edits under `.claude/skills/`, and no skill change was needed.
 
 **Verified result:** The scoped tests passed **43/43** (0 failed, 0 skipped); `dotnet build InternHub.slnx --no-restore` succeeded with 0 warnings and 0 errors; the full test project passed **436/436** (0 failed, 0 skipped). Scoped Cobertura: RegisterStudentHandler 100% lines / 50% branches (the defensive missing-error throw from `GetError` is not covered); LoginHandler, GetCurrentUserHandler, and OllamaFallbackDecorator 100% lines / branches. ProviderTraceDecorator: 70% lines / 25% branches (Ollama and unsupported-service switch paths not exercised). ResultHttpMapping: only the requested Unauthorized arm was exercised; its other status mappings and default arm remain outside this scoped test. InternHubClaimsFactory was omitted because a pure unit test without a user/role store was not set up.
+
+### P3 â€” Automatic AI History Expiration Cleanup
+
+**Recorded tool:** GitHub Copilot Agent
+**Skill:** `.claude/skills/unit-testing/SKILL.md`
+
+**Prompt summary:** Add an independently testable, periodically scheduled AIHistory expiration cleanup worker using scoped repository resolution, validated configurable intervals, shutdown cancellation, no overlapping cleanup, safe SQLite failure handling, disabled-by-default registration, and deterministic tests. Do not activate it in the production host or modify shared persistence integration.
+
+**Observed problem:** `DeleteExpiredAsync` existed, but there was no production cleanup caller. Persistence and schema registration remain incomplete, so activating the worker in the current host would introduce a production DI blocker.
+
+**Changes:** Added `AiEvaluationHistoryExpirationCleanupWorker`, validated `AIHistory:Cleanup:IntervalSeconds`, default-off `AIHistory:Cleanup:Enabled`, and the P3-owned `AddAiEvaluationHistoryExpirationCleanup` registration extension. The worker uses `PeriodicTimer`, creates an async scope per iteration, forwards shutdown cancellation, runs sequentially, and logs only a generic message plus SQLite error code. It is not called by `Program.cs`. Added deterministic unit tests with a controllable `TimeProvider` and updated the configuration guide to document the new opt-in surface and current non-activation.
+
+**Skill change:** None; production implementation and its independently testable worker were in scope for the task, while the unit-testing skill governed only the added unit tests. No skill or shared persistence files were changed.
+
+**Verified result:** `dotnet test tests/InternHub.Tests/InternHub.Tests.csproj --no-restore --filter FullyQualifiedName~AIHistory` passed **95/95** (0 failed, 0 skipped); `dotnet build --no-restore` succeeded with 0 warnings and 0 errors. `git diff --check` is included in final verification.
