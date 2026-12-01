@@ -62,6 +62,8 @@ tests/InternHub.Tests/Integration/AIInsights/   minimal test host, endpoint test
 
 Namespace = folder path (`InternHub.Api.Features.AIInsights.Calculation`, `InternHub.Tests.Unit.AIInsights.Fakes`, ...).
 
+**The module is live as soon as it compiles:** the production host discovers it, and some existing integration tests run that host in `Development`, where the DI container is validated on build. Every service the module registers must therefore be resolvable at every commit. Until the real adapter exists, register an empty, fail-closed source (`EmptyAiInsightsSource`, zero counts, which yields `InsufficientData`) instead of leaving `IAiInsightsSource` unregistered; the real adapter replaces that registration, it is never added beside it.
+
 ## 5. Statistics (single source of truth for formulas)
 
 Period `[from, to)` in whole UTC days; previous period `[from - L, from)` with `L = to - from`.
