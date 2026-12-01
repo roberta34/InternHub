@@ -15,7 +15,7 @@ partial class InternHubDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261201141340_Initial";
+    public override string LastMigrationId => "20261201182554_AddSupportImpersonation";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -257,6 +257,127 @@ partial class InternHubDbContextModelSnapshot : ModelSnapshot
                 b.HasKey("Id");
 
                 b.ToTable("Offers");
+            });
+
+        modelBuilder.Entity("InternHub.Api.Features.SupportImpersonation.Domain.ImpersonationAuditRecord", b =>
+            {
+                b.Property<string>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Action")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ActorId")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ImpersonationSessionId")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("OccurredAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Outcome")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("SubjectId")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ImpersonationSessionId")
+                    .HasDatabaseName("IX_ImpersonationAuditRecords_ImpersonationSessionId");
+
+                b.HasIndex("OccurredAtUtc")
+                    .HasDatabaseName("IX_ImpersonationAuditRecords_OccurredAtUtc");
+
+                b.HasIndex("ActorId", "OccurredAtUtc")
+                    .HasDatabaseName("IX_ImpersonationAuditRecords_ActorId_OccurredAtUtc");
+
+                b.HasIndex("SubjectId", "OccurredAtUtc")
+                    .HasDatabaseName("IX_ImpersonationAuditRecords_SubjectId_OccurredAtUtc");
+
+                b.ToTable("ImpersonationAuditRecords");
+            });
+
+        modelBuilder.Entity("InternHub.Api.Features.SupportImpersonation.Domain.ImpersonationSession", b =>
+            {
+                b.Property<string>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ActorId")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("CreatedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime?>("EndedAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("ExpiresAtUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("OpaqueSessionId")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Reason")
+                    .IsRequired()
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("RevocationReason")
+                    .HasMaxLength(500)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Status")
+                    .IsRequired()
+                    .HasMaxLength(32)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("SubjectId")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("SubjectStudentId")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Version")
+                    .IsConcurrencyToken()
+                    .HasColumnType("INTEGER");
+
+                b.HasKey("Id");
+
+                b.HasIndex("ActorId")
+                    .IsUnique()
+                    .HasDatabaseName("IX_ImpersonationSessions_ActorId_Active")
+                    .HasFilter("[Status] = 'Active'");
+
+                b.HasIndex("ExpiresAtUtc")
+                    .HasDatabaseName("IX_ImpersonationSessions_ExpiresAtUtc");
+
+                b.HasIndex("OpaqueSessionId")
+                    .IsUnique()
+                    .HasDatabaseName("IX_ImpersonationSessions_OpaqueSessionId");
+
+                b.HasIndex("ActorId", "Status")
+                    .HasDatabaseName("IX_ImpersonationSessions_ActorId_Status");
+
+                b.ToTable("ImpersonationSessions");
             });
 
         modelBuilder.Entity("InternHub.Domain.Students.Student", b =>

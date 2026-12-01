@@ -42,8 +42,26 @@ public static class SqliteMigrationBaseline
             if (applicationTableCount > 0 && !HasInitialMigration(connection, db))
             {
                 db.EnsureExistingSqliteSchema();
-                ValidateCurrentModelSchema(db, connection);
-                RecordInitialMigration(connection, db);
+                var matchesCurrentModel = TryValidateCurrentModelSchema(db, connection, out var currentModelErrors);
+                if (matchesCurrentModel)
+                {
+                    RecordMigrations(connection, db.Database.GetMigrations().ToArray());
+                }
+                else if (TryValidateInitialBaselineSchema(db, connection))
+                {
+                    var initialMigrationId = db.Database.GetMigrations().FirstOrDefault()
+                        ?? throw new InvalidOperationException(
+                            "No EF Core migrations are available for the SQLite database.");
+                    RecordMigrations(connection, [initialMigrationId]);
+                }
+                else
+                {
+                    throw new InvalidOperationException(
+                        "The existing SQLite database does not match the Initial migration baseline: " +
+                        string.Join("; ", currentModelErrors) +
+                        ". Back up the database, complete the documented additive repairs, and verify " +
+                        "the schema before starting the API.");
+                }
             }
         }
         finally
@@ -81,11 +99,18 @@ public static class SqliteMigrationBaseline
         return Convert.ToInt32(command.ExecuteScalar()) == 1;
     }
 
-    private static void ValidateCurrentModelSchema(
-        InternHubDbContext db,
-        DbConnection connection)
+    private static readonly HashSet<string> PostInitialAdditiveTables = new(StringComparer.Ordinal)
     {
-        var errors = new List<string>();
+        "ImpersonationSessions",
+        "ImpersonationAuditRecords"
+    };
+
+    private static bool TryValidateCurrentModelSchema(
+        InternHubDbContext db,
+        DbConnection connection,
+        out List<string> errors)
+    {
+        errors = [];
         var modelTables = db.Model.GetRelationalModel().Tables;
         var expectedTableNames = modelTables
             .Select(table => table.Name)
@@ -111,14 +136,49 @@ public static class SqliteMigrationBaseline
             ValidateForeignKeys(table, connection, errors);
         }
 
-        if (errors.Count > 0)
+        return errors.Count == 0;
+    }
+
+    private static bool TryValidateInitialBaselineSchema(
+        InternHubDbContext db,
+        DbConnection connection)
+    {
+        var errors = new List<string>();
+        var actualTableNames = GetTableNames(connection);
+
+        if (actualTableNames.Any(PostInitialAdditiveTables.Contains))
         {
-            throw new InvalidOperationException(
-                "The existing SQLite database does not match the Initial migration baseline: " +
-                string.Join("; ", errors) +
-                ". Back up the database, complete the documented additive repairs, and verify " +
-                "the schema before starting the API.");
+            return false;
         }
+
+        var initialModelTables = db.Model.GetRelationalModel().Tables
+            .Where(table => !PostInitialAdditiveTables.Contains(table.Name))
+            .ToArray();
+
+        var expectedTableNames = initialModelTables
+            .Select(table => table.Name)
+            .ToHashSet(StringComparer.Ordinal);
+
+        foreach (var missingTable in expectedTableNames.Except(
+                     actualTableNames,
+                     StringComparer.Ordinal))
+        {
+            errors.Add($"missing table '{missingTable}'");
+        }
+
+        foreach (var table in initialModelTables)
+        {
+            if (!actualTableNames.Contains(table.Name))
+            {
+                continue;
+            }
+
+            ValidateColumns(table, connection, errors);
+            ValidateIndexes(table, connection, errors);
+            ValidateForeignKeys(table, connection, errors);
+        }
+
+        return errors.Count == 0;
     }
 
     private static void ValidateColumns(
@@ -360,30 +420,44 @@ public static class SqliteMigrationBaseline
         return Convert.ToInt32(command.ExecuteScalar());
     }
 
-    private static void RecordInitialMigration(
+    private static void RecordMigrations(
         DbConnection connection,
-        InternHubDbContext db)
+        IReadOnlyList<string> migrationIds)
     {
-        var initialMigrationId = db.Database.GetMigrations().FirstOrDefault()
-            ?? throw new InvalidOperationException(
+        if (migrationIds.Count == 0)
+        {
+            throw new InvalidOperationException(
                 "No EF Core migrations are available for the SQLite database.");
+        }
+
         var productVersion = typeof(DbContext).Assembly.GetName().Version?.ToString(3)
             ?? throw new InvalidOperationException(
                 "The EF Core product version could not be determined.");
 
-        using var command = connection.CreateCommand();
-        command.CommandText =
-            """
-            CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" (
-                "MigrationId" TEXT NOT NULL CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY,
-                "ProductVersion" TEXT NOT NULL
-            );
-            INSERT INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-            VALUES (@migrationId, @productVersion);
-            """;
-        AddParameter(command, "@migrationId", initialMigrationId);
-        AddParameter(command, "@productVersion", productVersion);
-        command.ExecuteNonQuery();
+        using (var createTable = connection.CreateCommand())
+        {
+            createTable.CommandText =
+                """
+                CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" (
+                    "MigrationId" TEXT NOT NULL CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY,
+                    "ProductVersion" TEXT NOT NULL
+                );
+                """;
+            createTable.ExecuteNonQuery();
+        }
+
+        foreach (var migrationId in migrationIds)
+        {
+            using var insert = connection.CreateCommand();
+            insert.CommandText =
+                """
+                INSERT OR IGNORE INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
+                VALUES (@migrationId, @productVersion);
+                """;
+            AddParameter(insert, "@migrationId", migrationId);
+            AddParameter(insert, "@productVersion", productVersion);
+            insert.ExecuteNonQuery();
+        }
     }
 
     private static string GetDeleteAction(string action) =>
