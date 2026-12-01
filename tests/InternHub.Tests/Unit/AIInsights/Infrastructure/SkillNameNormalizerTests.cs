@@ -38,8 +38,8 @@ public sealed class SkillNameNormalizerTests
     [InlineData("someone@example.com")]
     [InlineData("<script>")]
     [InlineData("drop;table")]
-    [InlineData("proiectare usoaraș")]
-    [InlineData("python é")]
+    [InlineData("proiectare usoar\u0103")]
+    [InlineData("python\u00a0\u00e9")]
     public void Given_UnknownOrMalformedSkill_When_Normalizing_Then_IsRejected(string? skill)
     {
         // Arrange

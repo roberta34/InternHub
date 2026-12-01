@@ -132,15 +132,12 @@ internal sealed class AiInsightsTestHost : IAsyncDisposable
         UrlEncoder encoder,
         TestCaller caller) : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
     {
-        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
-        {
-            if (caller.Claims is null)
-            {
-                return Task.FromResult(AuthenticateResult.NoResult());
-            }
-
-            var principal = new ClaimsPrincipal(new ClaimsIdentity(caller.Claims, SchemeName));
-            return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(principal, SchemeName)));
-        }
+        // fara claims = apelant anonim
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync() =>
+            Task.FromResult(caller.Claims is null
+                ? AuthenticateResult.NoResult()
+                : AuthenticateResult.Success(new AuthenticationTicket(
+                    new ClaimsPrincipal(new ClaimsIdentity(caller.Claims, SchemeName)),
+                    SchemeName)));
     }
 }

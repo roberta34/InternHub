@@ -102,6 +102,7 @@ Defaults: `MinimumCohortSize = 10` (5..1000), `SmoothingAlpha = 1.0` (0..10), `D
 - Time only from an injected `TimeProvider`; never `DateTime.Now` / `DateTime.UtcNow` / `DateTimeOffset.UtcNow`.
 - Full, clear names; no abbreviations (`evaluation`, not `eval`; `cancellationToken`, not `ct`).
 - No logging of skills, identifiers or snapshots.
+- Source files stay pure ASCII. Non-ASCII test data is written as C# escapes (`"ă"`); after writing, check the bytes (`grep` for bytes `0x80-0xFF`), because editors and tools may silently turn escapes into the real characters.
 - Comments in Romanian **without diacritics**, short, casual and natural. Only where the code is not obvious.
 
 Example:
