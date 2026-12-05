@@ -1,6 +1,5 @@
 using InternHub.Api.Domain.Auth;
 using InternHub.Api.Infrastructure.Persistence;
-using Microsoft.AspNetCore.Authentication.BearerToken;
 using Microsoft.AspNetCore.Identity;
 
 namespace InternHub.Api.Infrastructure.Auth;
@@ -19,7 +18,8 @@ public static class AuthExtensions
             .AddClaimsPrincipalFactory<InternHubClaimsFactory>();
 
         services.AddAuthentication(IdentityConstants.BearerScheme)
-            .AddBearerToken(IdentityConstants.BearerScheme);
+            .AddBearerToken(IdentityConstants.BearerScheme,
+                options => options.Events.OnMessageReceived = IdentityBearerTokenValidation.ValidateAsync);
         services.AddAuthorization();
         services.AddScoped<IStudentAccountRegistration, IdentityStudentAccountRegistration>();
         services.AddScoped<IAccountAuthenticator, IdentityAccountAuthenticator>();

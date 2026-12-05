@@ -40,9 +40,6 @@ foreach (var module in featureModules)
 
 var app = builder.Build();
 
-app.UseAuthentication();
-app.UseAuthorization();
-
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<InternHubDbContext>();
