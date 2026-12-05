@@ -20,7 +20,8 @@ for isolated tests that create disposable SQLite databases, but it does not
 track migration history and must not be used to prepare a production database.
 
 Before matching, the API can repair a documented legacy schema that otherwise
-matches `Initial`. The allowed gaps are a missing `Offers.RecruiterId` column,
+matches `Initial` or `AddSupportImpersonation`. The allowed gaps are a missing
+`Offers.RecruiterId` column,
 a missing notification outbox table, and a missing AI history table. Creating
 either table also creates its indexes. Repair and baseline registration share
 a transaction. Databases with existing migration history go straight to EF
@@ -77,12 +78,12 @@ and preflight.
      below. `IF NOT EXISTS` does not fix a partial or incompatible Identity
      table; compare those definitions with the `Initial` migration first.
    - The API fills the documented gaps only after confirming the rest of the
-     legacy schema matches `Initial`. Do not
-     hand-edit those tables to force a match.
+     legacy schema matches `Initial` or `AddSupportImpersonation`. Leave these
+     tables for the API to repair.
 
 4. **Baseline and migrate.** Start the updated API once. For a populated
-   database without migration history, startup records migrations through the newest exact target
-   match, then runs `Database.Migrate()`.
+   database without migration history, startup records migrations through the
+   newest exact target match, then runs `Database.Migrate()`.
    A schema mismatch is an explicit startup error; do not delete the database
    or manually insert a migration-history row to suppress it. For a fresh
    database, startup applies `Initial` normally.

@@ -65,12 +65,14 @@ public static class SqliteMigrationBaseline
             throw new InvalidOperationException("No EF Core migrations are available for the SQLite database.");
         }
 
-        // Only a schema otherwise identical to Initial qualifies for the documented additive repairs.
-        var initial = migrations[0];
+        // Limit repair eligibility to the two target schemas supported by the legacy initializer.
         var actualTables = GetTableNames(connection).ToHashSet(StringComparer.Ordinal);
-        var initialErrors = CompareSchema(initial.Model, connection, actualTables);
-        if (initialErrors.Count > 0 &&
-            CompareSchema(initial.Model, connection, actualTables, allowLegacyGaps: true).Count == 0)
+        var requiresLegacyRepair = migrations
+            .Where(migration => migration.Id is "20261201141340_Initial" or "20261201182554_AddSupportImpersonation")
+            .Any(migration =>
+                CompareSchema(migration.Model, connection, actualTables, allowLegacyGaps: true).Count == 0 &&
+                CompareSchema(migration.Model, connection, actualTables).Count > 0);
+        if (requiresLegacyRepair)
         {
             db.EnsureExistingSqliteSchema();
             actualTables = GetTableNames(connection).ToHashSet(StringComparer.Ordinal);
