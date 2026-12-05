@@ -39,8 +39,7 @@ internal static class IdentityBearerTokenValidation
         var cancellationToken = context.HttpContext.RequestAborted;
         cancellationToken.ThrowIfCancellationRequested();
         var account = await users.FindByIdAsync(accountId.ToString("D"));
-        if (account is null || !string.Equals(
-                stamps[0].Value, await users.GetSecurityStampAsync(account), StringComparison.Ordinal))
+        if (account is null || !string.Equals(stamps[0].Value, account.SecurityStamp, StringComparison.Ordinal))
         {
             context.Fail("The bearer account credentials are invalid.");
         }
