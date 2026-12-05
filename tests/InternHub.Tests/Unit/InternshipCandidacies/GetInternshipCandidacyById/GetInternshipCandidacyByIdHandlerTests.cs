@@ -3,6 +3,7 @@ using InternHub.Api.Domain.InternshipCandidacies;
 using InternHub.Api.Features.InternshipCandidacies.GetInternshipCandidacyById;
 using InternHub.Api.Features.Shared;
 using InternHub.Tests.Unit.InternshipCandidacies.Fakes;
+using InternHub.Tests.Shared.Fakes;
 
 namespace InternHub.Tests.Unit.InternshipCandidacies;
 

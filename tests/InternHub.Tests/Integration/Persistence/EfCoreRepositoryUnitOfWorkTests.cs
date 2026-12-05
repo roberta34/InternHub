@@ -5,7 +5,7 @@ using InternHub.Api.Domain.Offers;
 using InternHub.Api.Infrastructure.Persistence;
 using InternHub.Domain.Students;
 using InternHub.Tests.Integration.Infrastructure;
-using InternHub.Tests.Unit.AIInsights.Fakes;
+using InternHub.Tests.Shared.Fakes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 

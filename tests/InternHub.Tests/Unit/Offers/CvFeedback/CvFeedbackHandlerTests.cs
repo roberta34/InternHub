@@ -10,6 +10,7 @@ using InternHub.Api.Infrastructure.AI.History;
 using System.Security.Claims;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using InternHub.Tests.Shared.Fakes;
 
 namespace InternHub.Tests.Unit.Offers.CvFeedback;
 
@@ -622,46 +623,6 @@ public sealed class CvFeedbackHandlerTests
             {
             }
         }
-    }
-
-    private sealed class FakeOfferRepository : IOfferRepository
-    {
-        private readonly List<Offer> _offers = [];
-
-        public int GetByIdCallCount { get; private set; }
-
-        public bool AddAndSave(Offer offer)
-        {
-            _offers.Add(offer);
-            return true;
-        }
-
-        public Offer? GetById(Guid id)
-        {
-            GetByIdCallCount++;
-            return _offers.SingleOrDefault(offer => offer.Id == id);
-        }
-
-        public IReadOnlyCollection<Offer> GetAll() => _offers.ToArray();
-
-        public bool UpdateAndSave(Offer offer) =>
-            _offers.Any(existingOffer => existingOffer.Id == offer.Id);
-
-        public bool DeleteAndSave(Guid id)
-        {
-            var offer = GetById(id);
-            return offer is not null && _offers.Remove(offer);
-        }
-
-        public Task<Offer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
-        {
-            GetByIdCallCount++;
-            return Task.FromResult(_offers.SingleOrDefault(offer => offer.Id == id));
-        }
-
-        public void Add(Offer offer) => _offers.Add(offer);
-
-        public void Remove(Offer offer) => _offers.Remove(offer);
     }
 
     private sealed class FakeRecruiterEvaluationService(

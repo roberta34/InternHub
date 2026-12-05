@@ -1,6 +1,6 @@
 using InternHub.Domain.Students;
 
-namespace InternHub.Tests.Unit.Students.Fakes;
+namespace InternHub.Tests.Shared.Fakes;
 
 internal sealed class FakeStudentRepository : IStudentRepository
 {
@@ -9,6 +9,7 @@ internal sealed class FakeStudentRepository : IStudentRepository
     public bool AddResult { get; set; } = true;
     public bool UpdateResult { get; set; } = true;
     public int GetByIdCallCount { get; private set; }
+    public List<Student> RemovedStudents { get; } = [];
 
     public bool AddAndSave(Student student) =>
         AddResult && _students.TryAdd(student.Id, student);
@@ -47,7 +48,11 @@ internal sealed class FakeStudentRepository : IStudentRepository
 
     public void Add(Student student) => _students.Add(student.Id, student);
 
-    public void Remove(Student student) => _students.Remove(student.Id);
+    public void Remove(Student student)
+    {
+        RemovedStudents.Add(student);
+        _students.Remove(student.Id);
+    }
 
     public Task<bool> EmailExistsAsync(
         string email,

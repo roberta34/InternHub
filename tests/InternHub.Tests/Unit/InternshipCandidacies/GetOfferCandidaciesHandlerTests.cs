@@ -5,8 +5,7 @@ using InternHub.Api.Features.InternshipCandidacies.GetOfferCandidacies;
 using InternHub.Api.Features.Shared;
 using InternHub.Domain.Students;
 using InternHub.Tests.Unit.InternshipCandidacies.Fakes;
-using InternHub.Tests.Unit.Offers.Fakes;
-using InternHub.Tests.Unit.Students.Fakes;
+using InternHub.Tests.Shared.Fakes;
 
 namespace InternHub.Tests.Unit.InternshipCandidacies;
 

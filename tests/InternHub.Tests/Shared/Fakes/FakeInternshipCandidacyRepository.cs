@@ -1,6 +1,6 @@
 using InternHub.Api.Domain.InternshipCandidacies;
 
-namespace InternHub.Tests.Unit.InternshipCandidacies.Fakes;
+namespace InternHub.Tests.Shared.Fakes;
 
 internal sealed class FakeInternshipCandidacyRepository : IInternshipCandidacyRepository
 {

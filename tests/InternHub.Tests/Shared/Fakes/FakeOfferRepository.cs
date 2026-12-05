@@ -1,12 +1,13 @@
 using InternHub.Api.Domain.Offers;
 
-namespace InternHub.Tests.Unit.Offers.Fakes;
+namespace InternHub.Tests.Shared.Fakes;
 
 internal sealed class FakeOfferRepository : IOfferRepository
 {
     public List<Offer> Offers { get; } = [];
     public bool AddResult { get; set; } = true;
     public List<Offer> AddedOffers { get; } = [];
+    public List<Offer> RemovedOffers { get; } = [];
     public int UpdateCallCount { get; private set; }
     public int DeleteCallCount { get; private set; }
     public int GetByIdCallCount { get; private set; }
@@ -65,5 +66,9 @@ internal sealed class FakeOfferRepository : IOfferRepository
         Offers.Add(offer);
     }
 
-    public void Remove(Offer offer) => Offers.Remove(offer);
+    public void Remove(Offer offer)
+    {
+        RemovedOffers.Add(offer);
+        Offers.Remove(offer);
+    }
 }

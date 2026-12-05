@@ -14,10 +14,9 @@ using InternHub.Api.Infrastructure.Identity.Impersonation;
 using InternHub.Domain.Students;
 using InternHub.Tests.Unit.Impersonation.Fakes;
 using InternHub.Tests.Unit.InternshipCandidacies.Fakes;
-using InternHub.Tests.Unit.Offers.Fakes;
-using InternHub.Tests.Unit.Students.Fakes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using InternHub.Tests.Shared.Fakes;
 
 namespace InternHub.Tests.Unit.Impersonation;
 

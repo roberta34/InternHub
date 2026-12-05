@@ -2,7 +2,7 @@ using FluentAssertions;
 using InternHub.Api.Features.Shared;
 using InternHub.Api.Features.Students.UpdateStudent;
 using InternHub.Domain.Students;
-using InternHub.Tests.Unit.Students.Fakes;
+using InternHub.Tests.Shared.Fakes;
 
 namespace InternHub.Tests.Unit.Students;
 

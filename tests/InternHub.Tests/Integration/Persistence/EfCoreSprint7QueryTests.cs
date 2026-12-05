@@ -5,7 +5,7 @@ using InternHub.Api.Features.SupportImpersonation.Domain;
 using InternHub.Api.Infrastructure.Persistence;
 using InternHub.Domain.Students;
 using InternHub.Tests.Integration.Infrastructure;
-using InternHub.Tests.Unit.AIInsights.Fakes;
+using InternHub.Tests.Shared.Fakes;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace InternHub.Tests.Integration.Persistence;
