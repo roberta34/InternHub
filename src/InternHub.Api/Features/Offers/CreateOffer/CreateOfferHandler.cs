@@ -27,7 +27,7 @@ public sealed class CreateOfferHandler(IOfferRepository offers) : ICreateOfferHa
 
         var offer = offerResult.Value!;
 
-        if (!offers.Add(offer))
+        if (!offers.AddAndSave(offer))
         {
             return Result<CreateOfferResponse>.Conflict(
                 $"Offer {offer.Id} already exists.");

@@ -420,11 +420,11 @@ public sealed class SupportImpersonationEndpointTests
 
         // Assert
         updateStudentResponse.StatusCode.Should().Be(HttpStatusCode.NoContent);
-        createCandidacyResponse.StatusCode.Should().Be(HttpStatusCode.Created);
+        createCandidacyResponse.StatusCode.Should().Be(HttpStatusCode.Forbidden);
 
         var persistedStudent = await host.ReadStudentAsync(student.StudentId.Value);
         persistedStudent!.FullName.Should().Be("After Normal Update");
-        (await host.CountCandidaciesAsync()).Should().Be(1);
+        (await host.CountCandidaciesAsync()).Should().Be(0);
     }
 
     [Fact]

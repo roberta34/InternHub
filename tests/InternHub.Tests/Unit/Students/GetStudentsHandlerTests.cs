@@ -2,8 +2,8 @@ using FluentAssertions;
 using InternHub.Api.Features.Shared;
 using InternHub.Api.Features.Students.GetStudents;
 using InternHub.Domain.Students;
-using InternHub.Tests.Unit.Students.Fakes;
 using InternHub.Features.Students.GetStudents;
+using InternHub.Tests.Shared.Fakes;
 
 namespace InternHub.Tests.Unit.Students;
 
@@ -32,8 +32,8 @@ public sealed class GetStudentsHandlerTests
         var firstStudent = new Student(Guid.NewGuid(), "Ana Pop", "ana@mail.com");
         var secondStudent = new Student(Guid.NewGuid(), "Ion Pop", "ion@mail.com");
         var repository = new FakeStudentRepository();
-        repository.Add(firstStudent);
-        repository.Add(secondStudent);
+        repository.AddAndSave(firstStudent);
+        repository.AddAndSave(secondStudent);
         var handler = new GetStudentsHandler(repository);
 
         // Act
@@ -57,8 +57,8 @@ public sealed class GetStudentsHandlerTests
         var firstStudent = new Student(Guid.NewGuid(), "Ana Pop", "ana@mail.com");
         var secondStudent = new Student(Guid.NewGuid(), "Ion Pop", "ion@mail.com");
         var repository = new FakeStudentRepository();
-        repository.Add(firstStudent);
-        repository.Add(secondStudent);
+        repository.AddAndSave(firstStudent);
+        repository.AddAndSave(secondStudent);
         var handler = new GetStudentsHandler(repository);
 
         // Act

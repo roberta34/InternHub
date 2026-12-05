@@ -1,0 +1,6 @@
+{
+  "tokenType": "Bearer",
+  "accessToken": "<redacted>",
+  "expiresIn": 3600,
+  "refreshToken": "<redacted>"
+}

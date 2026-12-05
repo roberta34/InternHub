@@ -17,5 +17,5 @@ public static class Endpoint
             return result.Status == ResultStatus.Success
                 ? Results.Created("/api/v1/auth/me", result.Value)
                 : result.ToFailure();
-        });
+        }).AllowAnonymous();
 }

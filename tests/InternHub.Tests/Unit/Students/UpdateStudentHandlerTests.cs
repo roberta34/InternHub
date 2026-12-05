@@ -2,7 +2,7 @@ using FluentAssertions;
 using InternHub.Api.Features.Shared;
 using InternHub.Api.Features.Students.UpdateStudent;
 using InternHub.Domain.Students;
-using InternHub.Tests.Unit.Students.Fakes;
+using InternHub.Tests.Shared.Fakes;
 
 namespace InternHub.Tests.Unit.Students;
 
@@ -14,7 +14,7 @@ public sealed class UpdateStudentHandlerTests
         // Arrange
         var student = new Student(Guid.NewGuid(), "Ana Pop", "ana@mail.com");
         var repository = new FakeStudentRepository();
-        repository.Add(student);
+        repository.AddAndSave(student);
         var handler = new UpdateStudentHandler(repository);
 
         // Act
@@ -32,7 +32,7 @@ public sealed class UpdateStudentHandlerTests
         // Arrange
         var student = new Student(Guid.NewGuid(), "Ana Pop", "ana@mail.com");
         var repository = new FakeStudentRepository();
-        repository.Add(student);
+        repository.AddAndSave(student);
         var handler = new UpdateStudentHandler(repository);
 
         // Act
@@ -67,7 +67,7 @@ public sealed class UpdateStudentHandlerTests
         // Arrange
         var student = new Student(Guid.NewGuid(), "Ana Pop", "ana@mail.com");
         var repository = new FakeStudentRepository();
-        repository.Add(student);
+        repository.AddAndSave(student);
         var handler = new UpdateStudentHandler(repository);
 
         // Act
@@ -87,7 +87,7 @@ public sealed class UpdateStudentHandlerTests
         // Arrange
         var student = new Student(Guid.NewGuid(), "Ana Pop", "ana@mail.com");
         var repository = new FakeStudentRepository { UpdateResult = false };
-        repository.Add(student);
+        repository.AddAndSave(student);
         var handler = new UpdateStudentHandler(repository);
 
         // Act

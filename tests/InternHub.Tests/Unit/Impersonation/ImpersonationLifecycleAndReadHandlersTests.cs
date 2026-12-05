@@ -14,10 +14,9 @@ using InternHub.Api.Infrastructure.Identity.Impersonation;
 using InternHub.Domain.Students;
 using InternHub.Tests.Unit.Impersonation.Fakes;
 using InternHub.Tests.Unit.InternshipCandidacies.Fakes;
-using InternHub.Tests.Unit.Offers.Fakes;
-using InternHub.Tests.Unit.Students.Fakes;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using InternHub.Tests.Shared.Fakes;
 
 namespace InternHub.Tests.Unit.Impersonation;
 
@@ -33,7 +32,7 @@ public sealed class ImpersonationLifecycleAndReadHandlersTests
         var adminId = Guid.NewGuid();
         var subjectUserId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
-        harness.StudentRepository.Add(new Student(studentId, "Elena Popescu", "elena@example.test"));
+        harness.StudentRepository.AddAndSave(new Student(studentId, "Elena Popescu", "elena@example.test"));
         harness.SubjectDirectory.Seed(new ImpersonationSubjectInfo(
             subjectUserId, studentId, null, [ImpersonationSecurityConstants.StudentRole]));
         var admin = ImpersonationPrincipalFactory.Admin(adminId);
@@ -69,12 +68,12 @@ public sealed class ImpersonationLifecycleAndReadHandlersTests
         var studentId = Guid.NewGuid();
         var otherStudentId = Guid.NewGuid();
         var offer = new Offer("Backend Intern", "Acme", "C#", NowUtc.AddDays(10), 2);
-        harness.OfferRepository.Add(offer);
-        harness.StudentRepository.Add(new Student(studentId, "Student One", "one@example.test"));
-        harness.StudentRepository.Add(new Student(otherStudentId, "Student Two", "two@example.test"));
-        harness.CandidacyRepository.Add(new InternshipCandidacy(
+        harness.OfferRepository.AddAndSave(offer);
+        harness.StudentRepository.AddAndSave(new Student(studentId, "Student One", "one@example.test"));
+        harness.StudentRepository.AddAndSave(new Student(otherStudentId, "Student Two", "two@example.test"));
+        harness.CandidacyRepository.AddAndSave(new InternshipCandidacy(
             Guid.NewGuid(), studentId, offer.Id, NowUtc.AddDays(-1), InternshipCandidacyStatus.Submitted));
-        harness.CandidacyRepository.Add(new InternshipCandidacy(
+        harness.CandidacyRepository.AddAndSave(new InternshipCandidacy(
             Guid.NewGuid(), otherStudentId, offer.Id, NowUtc.AddDays(-1), InternshipCandidacyStatus.Submitted));
         harness.SubjectDirectory.Seed(new ImpersonationSubjectInfo(
             subjectUserId, studentId, null, [ImpersonationSecurityConstants.StudentRole]));
@@ -104,8 +103,8 @@ public sealed class ImpersonationLifecycleAndReadHandlersTests
         var subjectAId = Guid.NewGuid();
         var studentAId = Guid.NewGuid();
         var studentBId = Guid.NewGuid();
-        harness.StudentRepository.Add(new Student(studentAId, "Student A", "a@example.test"));
-        harness.StudentRepository.Add(new Student(studentBId, "Student B", "b@example.test"));
+        harness.StudentRepository.AddAndSave(new Student(studentAId, "Student A", "a@example.test"));
+        harness.StudentRepository.AddAndSave(new Student(studentBId, "Student B", "b@example.test"));
         harness.SubjectDirectory.Seed(new ImpersonationSubjectInfo(
             subjectAId, studentAId, null, [ImpersonationSecurityConstants.StudentRole]));
         var admin = ImpersonationPrincipalFactory.Admin(adminId);
@@ -163,7 +162,7 @@ public sealed class ImpersonationLifecycleAndReadHandlersTests
         var adminId = Guid.NewGuid();
         var subjectUserId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
-        harness.StudentRepository.Add(new Student(studentId, "Student Exp", "exp@example.test"));
+        harness.StudentRepository.AddAndSave(new Student(studentId, "Student Exp", "exp@example.test"));
         harness.SubjectDirectory.Seed(new ImpersonationSubjectInfo(
             subjectUserId, studentId, null, [ImpersonationSecurityConstants.StudentRole]));
         var admin = ImpersonationPrincipalFactory.Admin(adminId);
@@ -193,7 +192,7 @@ public sealed class ImpersonationLifecycleAndReadHandlersTests
         var adminId = Guid.NewGuid();
         var subjectUserId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
-        harness.StudentRepository.Add(new Student(studentId, "Student Rev", "rev@example.test"));
+        harness.StudentRepository.AddAndSave(new Student(studentId, "Student Rev", "rev@example.test"));
         harness.SubjectDirectory.Seed(new ImpersonationSubjectInfo(
             subjectUserId, studentId, null, [ImpersonationSecurityConstants.StudentRole]));
         var admin = ImpersonationPrincipalFactory.Admin(adminId);
@@ -303,7 +302,7 @@ public sealed class ImpersonationLifecycleAndReadHandlersTests
         var adminId = Guid.NewGuid();
         var subjectUserId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
-        harness.StudentRepository.Add(new Student(studentId, "Student Exp Fail", "exp-fail@example.test"));
+        harness.StudentRepository.AddAndSave(new Student(studentId, "Student Exp Fail", "exp-fail@example.test"));
         harness.SubjectDirectory.Seed(new ImpersonationSubjectInfo(
             subjectUserId, studentId, null, [ImpersonationSecurityConstants.StudentRole]));
         var admin = ImpersonationPrincipalFactory.Admin(adminId);

@@ -6,7 +6,7 @@ using InternHub.Api.Features.InternshipCandidacies.StudentAccess;
 using InternHub.Api.Features.Shared;
 using InternHub.Domain.Students;
 using InternHub.Tests.Unit.InternshipCandidacies.Fakes;
-using InternHub.Tests.Unit.Students.Fakes;
+using InternHub.Tests.Shared.Fakes;
 
 namespace InternHub.Tests.Unit.InternshipCandidacies.GetStudentCandidacySummary;
 
@@ -46,7 +46,7 @@ public sealed class GetStudentCandidacySummaryHandlerTests
         // Arrange
         var student = CreateStudent();
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var handler = new GetStudentCandidacySummaryHandler(
             students,
             new FakeInternshipCandidacyRepository(),
@@ -90,7 +90,7 @@ public sealed class GetStudentCandidacySummaryHandlerTests
         candidacies.Seed(withdrawn);
 
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var handler = new GetStudentCandidacySummaryHandler(
             students,
             candidacies,
@@ -130,7 +130,7 @@ public sealed class GetStudentCandidacySummaryHandlerTests
         candidacies.Seed(CreateCandidacy(student.Id, InternshipCandidacyStatus.Rejected));
 
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var handler = new GetStudentCandidacySummaryHandler(
             students,
             candidacies,
@@ -166,8 +166,8 @@ public sealed class GetStudentCandidacySummaryHandlerTests
         candidacies.Seed(CreateCandidacy(otherStudent.Id, InternshipCandidacyStatus.Withdrawn));
 
         var students = new FakeStudentRepository();
-        students.Add(student);
-        students.Add(otherStudent);
+        students.AddAndSave(student);
+        students.AddAndSave(otherStudent);
         var handler = new GetStudentCandidacySummaryHandler(
             students,
             candidacies,
@@ -202,7 +202,7 @@ public sealed class GetStudentCandidacySummaryHandlerTests
             .ToArray();
 
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var handler = new GetStudentCandidacySummaryHandler(
             students,
             candidacies,
@@ -230,7 +230,7 @@ public sealed class GetStudentCandidacySummaryHandlerTests
         var candidacies = new FakeInternshipCandidacyRepository();
         candidacies.Seed(CreateCandidacy(student.Id, InternshipCandidacyStatus.Submitted));
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var handler = new GetStudentCandidacySummaryHandler(
             students,
             candidacies,
@@ -256,8 +256,8 @@ public sealed class GetStudentCandidacySummaryHandlerTests
         var candidacies = new FakeInternshipCandidacyRepository();
         candidacies.Seed(CreateCandidacy(studentB.Id, InternshipCandidacyStatus.Accepted));
         var students = new FakeStudentRepository();
-        students.Add(studentA);
-        students.Add(studentB);
+        students.AddAndSave(studentA);
+        students.AddAndSave(studentB);
         var handler = new GetStudentCandidacySummaryHandler(
             students,
             candidacies,
@@ -282,7 +282,7 @@ public sealed class GetStudentCandidacySummaryHandlerTests
         var candidacies = new FakeInternshipCandidacyRepository();
         candidacies.Seed(CreateCandidacy(student.Id, InternshipCandidacyStatus.Submitted));
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var handler = new GetStudentCandidacySummaryHandler(
             students,
             candidacies,
@@ -319,7 +319,7 @@ public sealed class GetStudentCandidacySummaryHandlerTests
         var student = CreateStudent();
         var candidacies = new FakeInternshipCandidacyRepository();
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var handler = new GetStudentCandidacySummaryHandler(
             students,
             candidacies,
@@ -343,7 +343,7 @@ public sealed class GetStudentCandidacySummaryHandlerTests
         var student = CreateStudent();
         var candidacies = new FakeInternshipCandidacyRepository();
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var handler = new GetStudentCandidacySummaryHandler(
             students,
             candidacies,
@@ -379,7 +379,7 @@ public sealed class GetStudentCandidacySummaryHandlerTests
         // Arrange
         var student = CreateStudent();
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var guard = new FakeStudentAccessGuard();
         var handler = new GetStudentCandidacySummaryHandler(
             students,
@@ -406,7 +406,7 @@ public sealed class GetStudentCandidacySummaryHandlerTests
         // Arrange
         var student = CreateStudent();
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var candidacies = new FakeInternshipCandidacyRepository();
         var handler = new GetStudentCandidacySummaryHandler(
             students,

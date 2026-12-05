@@ -3,7 +3,9 @@ using InternHub.Api.Features.AIInsights.GetSkillGapInsights;
 using InternHub.Api.Features.AIInsights.Sources;
 using InternHub.Api.Features.InternshipCandidacies.RecruiterAccess;
 using InternHub.Api.Features.Shared;
+using InternHub.Api.Features.SupportImpersonation.Security;
 using InternHub.Api.Infrastructure.AI.Insights;
+using InternHub.Api.Infrastructure.Identity.Impersonation;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -27,6 +29,8 @@ public sealed class AIInsightsModule : IFeatureModule
         services.AddAuthorization(AiInsightsAuthorization.AddReaderPolicy);
         services.TryAddSingleton(TimeProvider.System);
         services.TryAddScoped<IRecruiterAccessGuard, ClaimsPrincipalRecruiterAccessGuard>();
+        services.TryAddSingleton<IImpersonationActorGuard, ClaimsPrincipalImpersonationActorGuard>();
+        services.TryAddScoped<IInsightsAccessGuard, ClaimsPrincipalInsightsAccessGuard>();
         services.TryAddSingleton<SkillGapInsightsCalculator>();
         services.TryAddSingleton<AiInsightsObservationAggregator>();
         services.TryAddScoped<IAiInsightsSource, EfCoreAiInsightsSource>();

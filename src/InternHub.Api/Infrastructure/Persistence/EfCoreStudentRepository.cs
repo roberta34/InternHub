@@ -6,7 +6,7 @@ namespace InternHub.Api.Infrastructure.Persistence;
 
 public sealed class EfCoreStudentRepository(InternHubDbContext db) : IStudentRepository
 {
-    public bool Add(Student student)
+    public bool AddAndSave(Student student)
     {
         db.Students.Add(student);
         try
@@ -45,7 +45,7 @@ public sealed class EfCoreStudentRepository(InternHubDbContext db) : IStudentRep
             .ToList();
     }
 
-    public bool Update(Student student)
+    public bool UpdateAndSave(Student student)
     {
         var exists = db.Students.Any(s => s.Id == student.Id);
         if (!exists)
@@ -67,7 +67,7 @@ public sealed class EfCoreStudentRepository(InternHubDbContext db) : IStudentRep
         return true;
     }
 
-    public bool Delete(Guid id)
+    public bool DeleteAndSave(Guid id)
     {
         var student = db.Students.FirstOrDefault(s => s.Id == id);
         if (student is null)
@@ -78,5 +78,43 @@ public sealed class EfCoreStudentRepository(InternHubDbContext db) : IStudentRep
         db.Students.Remove(student);
         db.SaveChanges();
         return true;
+    }
+
+    public Task<Student?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return db.Students
+            .Include(s => s.InternshipCandidacies)
+            .FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
+    }
+
+    public void Add(Student student)
+    {
+        ArgumentNullException.ThrowIfNull(student);
+        db.Students.Add(student);
+    }
+
+    public void Remove(Student student)
+    {
+        ArgumentNullException.ThrowIfNull(student);
+        db.Students.Remove(student);
+    }
+
+    public Task<bool> EmailExistsAsync(
+        string email,
+        Guid? excludedStudentId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(email);
+
+        // Student stores emails trimmed and lower-cased, so the lookup normalizes the same way.
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+
+        return excludedStudentId is Guid excludedId
+            ? db.Students.AnyAsync(
+                s => s.Email == normalizedEmail && s.Id != excludedId,
+                cancellationToken)
+            : db.Students.AnyAsync(
+                s => s.Email == normalizedEmail,
+                cancellationToken);
     }
 }

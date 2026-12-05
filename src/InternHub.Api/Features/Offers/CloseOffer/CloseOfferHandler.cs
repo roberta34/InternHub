@@ -35,7 +35,7 @@ public sealed class CloseOfferHandler(IOfferRepository offers)
 
         try
         {
-            var updated = offers.Update(offer);
+            var updated = offers.UpdateAndSave(offer);
 
             return updated
                 ? Result<bool>.Success(true)

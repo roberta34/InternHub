@@ -20,5 +20,5 @@ public static class Endpoint
                     result.Value!,
                     authenticationScheme: IdentityConstants.BearerScheme)
                 : result.ToFailure();
-        });
+        }).AllowAnonymous();
 }

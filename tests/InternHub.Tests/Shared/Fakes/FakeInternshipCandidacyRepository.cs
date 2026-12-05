@@ -1,6 +1,6 @@
 using InternHub.Api.Domain.InternshipCandidacies;
 
-namespace InternHub.Tests.Unit.InternshipCandidacies.Fakes;
+namespace InternHub.Tests.Shared.Fakes;
 
 internal sealed class FakeInternshipCandidacyRepository : IInternshipCandidacyRepository
 {
@@ -16,7 +16,7 @@ internal sealed class FakeInternshipCandidacyRepository : IInternshipCandidacyRe
     public void Seed(InternshipCandidacy candidacy) =>
         _candidacies.Add(candidacy);
 
-    public bool Add(InternshipCandidacy candidacy)
+    public bool AddAndSave(InternshipCandidacy candidacy)
     {
         AddCallCount++;
 
@@ -57,7 +57,7 @@ internal sealed class FakeInternshipCandidacyRepository : IInternshipCandidacyRe
             candidacy.OfferId == offerId &&
             candidacy.Status == InternshipCandidacyStatus.Accepted);
 
-    public bool Update(InternshipCandidacy candidacy)
+    public bool UpdateAndSave(InternshipCandidacy candidacy)
     {
         UpdateCallCount++;
 
@@ -75,6 +75,26 @@ internal sealed class FakeInternshipCandidacyRepository : IInternshipCandidacyRe
         _candidacies[index] = candidacy;
         return true;
     }
+
+    public Task<InternshipCandidacy?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_candidacies.SingleOrDefault(candidacy => candidacy.Id == id));
+
+    public void Add(InternshipCandidacy candidacy)
+    {
+        AddCallCount++;
+        _candidacies.Add(candidacy);
+    }
+
+    public Task<bool> ExistsForStudentAsync(Guid studentId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_candidacies.Any(candidacy => candidacy.StudentId == studentId));
+
+    public Task<bool> ExistsForOfferAsync(Guid offerId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_candidacies.Any(candidacy => candidacy.OfferId == offerId));
+
+    public Task<int> CountAcceptedForOfferAsync(Guid offerId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_candidacies.Count(candidacy =>
+            candidacy.OfferId == offerId &&
+            candidacy.Status == InternshipCandidacyStatus.Accepted));
 
     private static bool IsActive(InternshipCandidacyStatus status) =>
         status is InternshipCandidacyStatus.Submitted

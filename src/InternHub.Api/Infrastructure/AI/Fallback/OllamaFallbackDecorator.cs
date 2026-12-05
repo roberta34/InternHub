@@ -1,4 +1,5 @@
 using InternHub.Api.Features.RecruiterEvaluation;
+using InternHub.Api.Features.StudentCvFeedback;
 using InternHub.Api.Infrastructure.AI.Baseline;
 using InternHub.Api.Infrastructure.AI.History;
 using InternHub.Api.Infrastructure.AI.Ollama;
@@ -30,23 +31,39 @@ public sealed class OllamaFallbackDecorator(
             trace.Provider = "Ollama";
             return result;
         }
-        catch (Exception exception) when (IsEligible(exception, cancellationToken))
+        catch (StudentCvFeedbackProviderException exception)
+            when (!cancellationToken.IsCancellationRequested &&
+                  exception.Kind is StudentCvFeedbackFailureKind.ProviderUnavailable
+                      or StudentCvFeedbackFailureKind.Timeout
+                      or StudentCvFeedbackFailureKind.InvalidEvaluation)
         {
-            var result = await fallback.AnalyzeAsync(
-                cvContent,
-                offerRequirements,
-                cancellationToken);
-
-            versionContext.Record("Baseline", KeywordRecruiterEvaluationService.RulesVersion);
-            trace.Provider = "Baseline";
-            trace.FallbackUsed = true;
-            return result;
+            return await AnalyzeWithFallbackAsync(cvContent, offerRequirements, cancellationToken);
+        }
+        catch (HttpRequestException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return await AnalyzeWithFallbackAsync(cvContent, offerRequirements, cancellationToken);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return await AnalyzeWithFallbackAsync(cvContent, offerRequirements, cancellationToken);
+        }
+        catch (InvalidOperationException) when (!cancellationToken.IsCancellationRequested)
+        {
+            return await AnalyzeWithFallbackAsync(cvContent, offerRequirements, cancellationToken);
         }
     }
 
-    private static bool IsEligible(Exception exception, CancellationToken cancellationToken) =>
-        !cancellationToken.IsCancellationRequested
-        && exception is HttpRequestException
-            or OperationCanceledException
-            or InvalidOperationException;
+    private async Task<RecruiterEvaluationResult> AnalyzeWithFallbackAsync(
+        string cvContent,
+        string offerRequirements,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var result = await fallback.AnalyzeAsync(cvContent, offerRequirements, cancellationToken);
+
+        versionContext.Record("Baseline", KeywordRecruiterEvaluationService.RulesVersion);
+        trace.Provider = "Baseline";
+        trace.FallbackUsed = true;
+        return result;
+    }
 }

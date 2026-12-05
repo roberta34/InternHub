@@ -1,5 +1,6 @@
 using InternHub.Api.Features.Shared;
 using InternHub.Api.Infrastructure.AI.Fallback;
+using InternHub.Api.Infrastructure.AI.History;
 
 namespace InternHub.Api.Features.Offers.CvFeedback;
 
@@ -33,7 +34,17 @@ public static class Endpoint
                     executionTrace.Provider;
                 httpContext.Response.Headers["X-InternHub-AI-Fallback"] =
                     executionTrace.FallbackUsed ? "true" : "false";
+                httpContext.Response.Headers["X-InternHub-AI-History"] =
+                    HistoryHeaderValues[executionTrace.HistoryOutcome];
 
                 return Results.Ok(result.Value);
             });
+
+    private static readonly IReadOnlyDictionary<AiEvaluationHistorySaveOutcome, string> HistoryHeaderValues =
+        new Dictionary<AiEvaluationHistorySaveOutcome, string>
+        {
+            [AiEvaluationHistorySaveOutcome.Saved] = "saved",
+            [AiEvaluationHistorySaveOutcome.NotRequested] = "not-requested",
+            [AiEvaluationHistorySaveOutcome.Unavailable] = "failed"
+        };
 }

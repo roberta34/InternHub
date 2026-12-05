@@ -48,9 +48,9 @@ Read the following files before generating any code. Never guess names or signat
 | File | What to verify |
 |---|---|
 | `src/InternHub.Api/Domain/Students/Student.cs` | Constructor signature, property names, `_internshipCandidacies` backing field, navigation |
-| `src/InternHub.Api/Domain/Students/IStudentRepository.cs` | Exact method signatures (synchronous) |
+| `src/InternHub.Api/Domain/Students/IStudentRepository.cs` | Exact legacy and asynchronous method signatures |
 | `src/InternHub.Api/Domain/Offers/Offer.cs` | Constructor, `Version`, every method that increments `Version` (see Section 11), navigation |
-| `src/InternHub.Api/Domain/Offers/IOfferRepository.cs` | Exact method signatures (synchronous) |
+| `src/InternHub.Api/Domain/Offers/IOfferRepository.cs` | Exact legacy and asynchronous method signatures |
 | `src/InternHub.Api/Domain/Offers/OfferConcurrencyException.cs` | Constructor `(Guid offerId, Exception innerException)` |
 | `src/InternHub.Api/Domain/InternshipCandidacies/InternshipCandidacy.cs` | Constructor guards, `StudentId`, `OfferId`, `Status`, transition methods returning `bool`, computed `IsActive` |
 | `src/InternHub.Api/Domain/InternshipCandidacies/InternshipCandidacyStatus.cs` | Enum values |
@@ -58,7 +58,7 @@ Read the following files before generating any code. Never guess names or signat
 | `src/InternHub.Api/Infrastructure/Persistence/*.cs` | The current implementation — it is the source of truth for anything already generated |
 | `src/InternHub.Api/Infrastructure/Persistence/AtomicSubmission/EfCoreAtomicCandidacySubmission.cs` | Reference pattern for every atomic service (Section 20) |
 | `src/InternHub.Api/Features/InternshipCandidacies/Atomic*/*.cs` | Contracts that atomic services implement |
-| `src/InternHub.Api/Program.cs` | Only to confirm `AddPersistence` and `EnsureCreated` are already wired (Section 13) |
+| `src/InternHub.Api/Program.cs` | Confirm `AddPersistence` and `MigrateAndBaseline()` startup wiring (Section 13) |
 
 If the real code differs from the facts written in this skill, **trust the real code**,
 mention the difference in the final report, and continue. Stop and report only when a
@@ -101,40 +101,26 @@ Student  1 ---- * InternshipCandidacy * ---- 1  Offer
 
 ---
 
-## 3. Repository interface contracts (do not change these)
+## 3. Repository interface contracts
 
-```csharp
-// IStudentRepository — InternHub.Domain.Students namespace
-bool Add(Student student);
-Student? GetById(Guid id);
-IReadOnlyList<Student> GetAll();
-bool Update(Student student);
-bool Delete(Guid id);
+Use the existing domain interfaces for write-side access. All three expose
+`GetByIdAsync(Guid id, CancellationToken cancellationToken = default)` and
+`Add(entity)`. Student and Offer also expose `Remove(entity)`. Add and Remove
+only change tracking state. Update a loaded, tracked entity through its domain
+methods. The calling command saves once with the scoped
+`IUnitOfWork.SaveChangesAsync(cancellationToken)`, implemented by the same
+`InternHubDbContext`.
 
-// IOfferRepository — InternHub.Api.Domain.Offers namespace
-bool Add(Offer offer);
-Offer? GetById(Guid id);
-IReadOnlyCollection<Offer> GetAll();
-bool Update(Offer offer);
-bool Delete(Guid id);
-```
+Reuse the existing async checks when applicable. Student exposes
+`EmailExistsAsync` with an optional excluded student ID value. Candidacy exposes
+`ExistsForStudentAsync`, `ExistsForOfferAsync` and `CountAcceptedForOfferAsync`.
+Read the interface for the actual signatures and pass the caller's token.
 
-```csharp
-// IInternshipCandidacyRepository — InternHub.Api.Domain.InternshipCandidacies namespace
-bool Add(InternshipCandidacy candidacy);
-InternshipCandidacy? GetById(Guid id);
-IReadOnlyList<InternshipCandidacy> GetByStudent(Guid studentId);
-IReadOnlyList<InternshipCandidacy> GetByOffer(Guid offerId);
-bool HasActiveForStudentAndOffer(Guid studentId, Guid offerId);
-int CountActiveForStudent(Guid studentId);
-int CountAcceptedForOffer(Guid offerId);
-bool Update(InternshipCandidacy candidacy);
-```
-
-All repository interfaces are **synchronous**. EF Core repository implementations call
-`SaveChanges()` (not `SaveChangesAsync`). Do not change the interface signatures.
-Each repository method saves on its own, which is why multi-row rules need an atomic
-service (Section 20) instead of several repository calls.
+Synchronous reads and the saving `AddAndSave`, `UpdateAndSave` and
+`DeleteAndSave` methods are marked `[Obsolete]` for legacy callers. Preserve
+their current behavior until references are gone. New slices use async reads,
+tracked mutations and the unit of work. Reuse an atomic service for multi-row
+rules (§20) instead of splitting the rule into separate writes.
 
 ---
 
@@ -142,8 +128,8 @@ service (Section 20) instead of several repository calls.
 
 `Microsoft.EntityFrameworkCore.Sqlite` is already referenced by
 `src/InternHub.Api/InternHub.Api.csproj`. Do not add, upgrade or downgrade packages
-unless the request explicitly asks for it. Do not add
-`Microsoft.EntityFrameworkCore.Design` to the API project.
+unless the request explicitly asks for it. `Microsoft.EntityFrameworkCore.Design`
+is already referenced by the API for migrations.
 
 ---
 
@@ -164,6 +150,8 @@ src/InternHub.Api/
         +-- EfCoreOfferRepository.cs
         +-- EfCoreInternshipCandidacyRepository.cs
         +-- PersistenceExtensions.cs                  <- AddPersistence(IServiceCollection, IConfiguration)
+        +-- Migrations/                                <- SQLite migrations and generated snapshot
+        +-- AtomicWithdrawal/                          <- existing atomic withdrawal
         +-- AtomicSubmission/
         |   +-- EfCoreAtomicCandidacySubmission.cs    <- atomic Apply (Section 20.3)
         +-- AtomicDecision/
@@ -172,7 +160,7 @@ src/InternHub.Api/
 
 Do not create files outside this layout. A future atomic service gets its own
 `Atomic<Operation>/` folder next to these two.
-Do not delete the in-memory files.
+Keep existing in-memory implementations for their legacy callers. Use SQLite for new persistence paths.
 
 ---
 
@@ -189,35 +177,17 @@ Do not delete the in-memory files.
 
 ## 7. DbContext
 
-```csharp
-using InternHub.Api.Domain.InternshipCandidacies;
-using InternHub.Api.Domain.Offers;
-using InternHub.Domain.Students;
-using Microsoft.EntityFrameworkCore;
+Keep the existing `InternHubDbContext` based on
+`IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>` and implementing
+`IUnitOfWork`. Preserve the UTC conventions for `DateTime` and `DateTime?`.
+`OnModelCreating` calls the Identity base implementation and
+`ApplyConfigurationsFromAssembly(typeof(InternHubDbContext).Assembly)`.
 
-namespace InternHub.Api.Infrastructure.Persistence;
-
-public sealed class InternHubDbContext(DbContextOptions<InternHubDbContext> options)
-    : DbContext(options)
-{
-    public DbSet<Student> Students => Set<Student>();
-    public DbSet<Offer> Offers => Set<Offer>();
-    public DbSet<InternshipCandidacy> InternshipCandidacies => Set<InternshipCandidacy>();
-
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
-    {
-        modelBuilder.ApplyConfiguration(new StudentConfiguration());
-        modelBuilder.ApplyConfiguration(new OfferConfiguration());
-        modelBuilder.ApplyConfiguration(new InternshipCandidacyConfiguration());
-    }
-}
-```
-
-Rules:
-- Primary constructor (`DbContextOptions` parameter) — no field injection.
-- `DbSet<T>` properties use expression-body `=> Set<T>()`.
-- `OnModelCreating` delegates entirely to `IEntityTypeConfiguration<T>` classes.
-- No business logic in `DbContext`.
+Keep an `IEntityTypeConfiguration<T>` class for each application entity.
+Keep Student and Offer configurations separate under their respective owners.
+For new entities, register the table through its configuration and use
+`Set<T>()` without adding a `DbSet<T>` property. Keep existing properties. Keep business
+logic in the domain or feature, outside the context.
 
 ---
 
@@ -226,8 +196,9 @@ Rules:
 **Preserve existing configuration.** The real configuration files may contain lines added
 after this skill was first written (for example the Sprint 4 partial unique index in
 `InternshipCandidacyConfiguration`). When regenerating or editing a configuration, keep
-every existing index, constraint and conversion unless the request explicitly says to
-remove it.
+every existing index, constraint and conversion unless the requested schema change explicitly alters it. The Cascade examples
+below describe the current mappings. The Sprint 7 Restrict changes belong to
+the respective Student and Offer owners and their migrations.
 
 ### 8.1 StudentConfiguration
 
@@ -340,131 +311,34 @@ public sealed class InternshipCandidacyConfiguration
 ```
 
 `InternshipCandidacyStatus` is stored as a string. Because of that, the partial unique
-index filter and every status filter in queries compare against the **string** names
-of the statuses. Preserve this index exactly; it is the database-level safety net of
-`EfCoreAtomicCandidacySubmission`. An existing `internhub.db` receives it only through
-the manual, non-destructive procedure in `docs/DatabaseSchemaUpdates.md`.
+index filter uses the stored string values. In LINQ, compare the enum members
+explicitly and let EF apply the conversion. Preserve this index exactly; it is the database-level safety net of
+`EfCoreAtomicCandidacySubmission`. EF migrations create the index on migrated
+databases. For a documented legacy database, follow the baseline preflight in
+`docs/DatabaseSchemaUpdates.md`.
 
 ---
 
 ## 9. EfCoreStudentRepository
 
-```csharp
-public sealed class EfCoreStudentRepository(InternHubDbContext db) : IStudentRepository
-{
-    public bool Add(Student student)
-    {
-        db.Students.Add(student);
-        try
-        {
-            db.SaveChanges();
-        }
-        catch (DbUpdateException exception)
-            when (IsDuplicateStudentEmailConflict(exception))
-        {
-            return false;
-        }
+Use `EfCoreStudentRepository` for the actual async lookup, duplicate-email
+check and tracked mutations. Keep the existing unique email index as the
+database-level safeguard. A preflight lookup alone cannot prevent races.
 
-        return true;
-    }
+## 10. EfCoreOfferRepository and read-only queries
 
-    private static bool IsDuplicateStudentEmailConflict(DbUpdateException exception) =>
-        exception.InnerException is SqliteException { SqliteErrorCode: 19 } sqliteException
-        && sqliteException.Message.Contains("Students.Email", StringComparison.OrdinalIgnoreCase);
+Use the existing `EfCoreOfferRepository.GetByIdAsync` to load a tracked offer
+for a command. Preserve the legacy repository behavior for current callers.
 
-    public Student? GetById(Guid id) =>
-        db.Students.Include(s => s.InternshipCandidacies).FirstOrDefault(s => s.Id == id);
+For new or problematic read-only queries, use `InternHubDbContext` with
+`AsNoTracking()` and project only the required fields with `Select`.
+Apply scope and filters in SQL before materialization. Use a projection or
+join for related data to avoid an N+1 query. Avoid unnecessary `Include`.
+Simple existing read-only queries can retain a suitable repository method.
 
-    public IReadOnlyList<Student> GetAll() =>
-        db.Students.Include(s => s.InternshipCandidacies).ToList();
-
-    public bool Update(Student student)
-    {
-        if (!db.Students.Any(s => s.Id == student.Id)) return false;
-
-        db.Students.Update(student);
-        try
-        {
-            db.SaveChanges();
-        }
-        catch (DbUpdateException exception)
-            when (IsDuplicateStudentEmailConflict(exception))
-        {
-            return false;
-        }
-
-        return true;
-    }
-
-    public bool Delete(Guid id)
-    {
-        var student = db.Students.FirstOrDefault(s => s.Id == id);
-        if (student is null) return false;
-
-        db.Students.Remove(student);
-        db.SaveChanges();
-        return true;
-    }
-}
-```
-
-`Add` and `Update` translate only the known SQLite unique-constraint violation for
-`Students.Email` into `false`, so CreateStudent / UpdateStudent can return
-`Result.Conflict` (HTTP 409). Do not catch every `DbUpdateException`, every SQLite
-error code 19, or an arbitrary message; unrelated failures must propagate. A rejected
-update leaves the row unchanged.
-
----
-
-## 10. EfCoreOfferRepository
-
-```csharp
-public sealed class EfCoreOfferRepository(InternHubDbContext db) : IOfferRepository
-{
-    public bool Add(Offer offer)
-    {
-        db.Offers.Add(offer);
-        db.SaveChanges();
-        return true;
-    }
-
-    public Offer? GetById(Guid id) =>
-        db.Offers.Include(o => o.InternshipCandidacies).FirstOrDefault(o => o.Id == id);
-
-    public IReadOnlyCollection<Offer> GetAll() =>
-        db.Offers.Include(o => o.InternshipCandidacies).ToList();
-
-    public bool Update(Offer offer)
-    {
-        if (!db.Offers.Any(o => o.Id == offer.Id)) return false;
-
-        db.Offers.Update(offer);
-        try
-        {
-            db.SaveChanges();
-        }
-        catch (DbUpdateConcurrencyException exception)
-        {
-            throw new OfferConcurrencyException(offer.Id, exception);
-        }
-
-        return true;
-    }
-
-    public bool Delete(Guid id)
-    {
-        var offer = db.Offers.FirstOrDefault(o => o.Id == id);
-        if (offer is null) return false;
-
-        db.Offers.Remove(offer);
-        db.SaveChanges();
-        return true;
-    }
-}
-```
-
-`Update` translates `DbUpdateConcurrencyException` into the Domain-level
-`OfferConcurrencyException` (single-row conflict style, Section 11.3).
+For a paged list, count after filtering and before pagination. Use a stable
+order with ID as the tie-breaker, validate the offset before calling `Skip`,
+and keep the plain array response and `X-Total-Count` contract.
 
 ---
 
@@ -502,68 +376,50 @@ conflict on one shared row, which every relational database detects — not only
 
 | Style | Used by | Reaction |
 |---|---|---|
-| Single-row update | `EfCoreOfferRepository.Update` → `UpdateOfferHandler`, `CloseOfferHandler` | translate to `OfferConcurrencyException`; handler returns `Result.Conflict` (409); the client re-reads and retries |
+| Single-row update | Legacy `EfCoreOfferRepository.UpdateAndSave` → `UpdateOfferHandler`, `CloseOfferHandler` | translate to `OfferConcurrencyException`; handler returns `Result.Conflict` (409); the client re-reads and retries |
 | Atomic service | `EfCoreAtomicCandidacyDecision` (Section 21) | clear the change tracker, re-read, re-evaluate the rule, retry (max 3); after the last attempt return a typed `ConcurrencyConflict` result (409) |
 
 Use the single-row style when the client sent the expected `Version`. Use the atomic
 style when the server can safely re-evaluate the decision itself.
 
-### 11.4 Handler pattern for UpdateOffer (generated by the cqrs skill)
+### 11.4 Handler pattern for UpdateOffer
 
-1. Read the stored `Offer` from the repository.
-2. Compare the incoming `Version` with `offer.Version`; if different, return `Result.Conflict` before saving.
-3. Call `offer.Update(...)` (increments `Version`).
-4. Call `repository.Update(offer)`.
-5. Catch `OfferConcurrencyException` and return `Result.Conflict`.
-
-Handlers never reference `Microsoft.EntityFrameworkCore`, `DbContext`, `DbSet<T>` or SQLite.
+1. Load the tracked offer asynchronously and verify ownership.
+2. Compare the client's version with `offer.Version`. A stale version returns 409.
+3. Apply the domain operation and save through `IUnitOfWork` once for a simple command.
+4. Map a known concurrency conflict at the actual save boundary to 409.
+   `OfferConcurrencyException` is the translation used by the legacy
+   `UpdateAndSave` path. A unit-of-work save does not pass through that method.
+   Preserve the capacity invariant and coordinate updates and decisions that share it.
 
 ---
 
 ## 12. DI registration — PersistenceExtensions
 
-```csharp
-public static class PersistenceExtensions
-{
-    public static IServiceCollection AddPersistence(
-        this IServiceCollection services,
-        IConfiguration configuration)
-    {
-        var connectionString = configuration.GetConnectionString("InternHub")
-            ?? "Data Source=internhub.db";
+Reuse `AddPersistence`. It registers SQLite, scoped repositories and atomic
+services. `IUnitOfWork` resolves the same scoped `InternHubDbContext` as the
+repositories, including inside explicit Identity transactions.
 
-        services.AddDbContext<InternHubDbContext>(options =>
-            options.UseSqlite(connectionString));
+## 13. Startup and migrations
 
-        services.AddScoped<IStudentRepository, EfCoreStudentRepository>();
-        services.AddScoped<IOfferRepository, EfCoreOfferRepository>();
-        services.AddScoped<IInternshipCandidacyRepository, EfCoreInternshipCandidacyRepository>();
-        services.AddScoped<IAtomicCandidacySubmission, EfCoreAtomicCandidacySubmission>();
-        services.AddScoped<IAtomicCandidacyDecision, EfCoreAtomicCandidacyDecision>();
+`Program.cs` uses `MigrateAndBaseline()` at startup. Use EF Core SQLite
+migrations for schema changes. Production startup uses migrations throughout.
+Reserve `EnsureCreated()` for explicit legacy-schema test setup.
 
-        return services;
-    }
-}
-```
+Back up a populated database before upgrade. For a legacy SQLite database
+without migration history, `MigrateAndBaseline()` checks the relational target
+models from newest to oldest and records history only for an exact match.
+Only documented legacy fixes run before migration. An unknown schema fails
+with differences. Follow `docs/DatabaseSchemaUpdates.md` for preflight
+and rollback by restoring the backup.
 
-- `InternHubDbContext` is Scoped (the `AddDbContext` default): one context per HTTP request.
-  Two concurrent requests therefore read independently — which is exactly why
-  multi-row rules need Section 20.
-- Every repository and atomic service is registered as **Scoped** here, never in a
-  feature module. Feature modules register handlers and endpoints only.
-- Add one line per new service; never reorder or remove existing registrations.
-
----
-
-## 13. Program.cs (already applied — verify only)
-
-`Program.cs` already calls `builder.Services.AddPersistence(builder.Configuration)` and
-`db.Database.EnsureCreated()` at startup. Do not edit `Program.cs` from this skill.
-
-`EnsureCreated` creates a schema only for a **new** database; it does not add new
-indexes or columns to an existing `internhub.db`. See `docs/DatabaseSchemaUpdates.md`
-before relying on a schema change locally. Never delete a database that holds data
-without the team's agreement.
+Give new required columns migration defaults. Coordinate schema changes with
+Ariana. Rebase the next migration PR on main and regenerate its unpublished
+migration against the integrated snapshot using EF Core, preserving its intent.
+Keep public or already applied migrations intact. Generate the snapshot through
+EF Core and verify a fresh database and upgrades with history and documented
+legacy schemas. Put an FK restriction and its meaningful 409 mapping in the
+same PR.
 
 ---
 
@@ -578,25 +434,25 @@ in `.gitignore`.
 
 | # | Rule |
 |---|---|
-| R1 | Handlers depend on repository interfaces or atomic-service interfaces only. Never on `InternHubDbContext`, `DbSet<T>`, `Microsoft.EntityFrameworkCore` or SQLite. |
-| R2 | Repository interfaces are frozen. |
-| R3 | Repository implementations are synchronous (`SaveChanges`). Atomic services (Section 20) are asynchronous and are not repositories. |
+| R1 | Commands use repository interfaces plus the unit of work or delegate to the atomic contract; new read queries use the projection pattern in §10. |
+| R2 | Reuse existing domain interfaces; keep existing callers compatible. |
+| R3 | Use async reads and unit-of-work saves. Immediate-saving `*AndSave` methods serve legacy callers only. |
 | R4 | Every `Guid` is stored as `string` via `.HasConversion<string>()`. |
 | R5 | `Offer.Version` is `.IsConcurrencyToken()`; never `.IsRowVersion()`; never removed. |
 | R6 | `Version` changes only through `Offer` Domain methods (Section 11.2). |
 | R7 | Private backing fields are mapped with `.UsePropertyAccessMode(PropertyAccessMode.Field)`. |
 | R8 | `InternHubDbContext` is Scoped. |
-| R9 | `EnsureCreated()` at startup; no migrations. Schema changes follow `docs/DatabaseSchemaUpdates.md`. |
+| R9 | Apply EF Core migrations through `MigrateAndBaseline()` at startup (see §13). |
 | R10 | In-memory repository files are kept, not registered. |
 | R11 | Endpoint contracts, request/response records and routes never change because persistence changes. |
 | R12 | `InternshipCandidacyStatus` is stored as `string`; EF queries list statuses explicitly and never use `IsActive`. |
-| R13 | `EfCoreOfferRepository.Update` translates `DbUpdateConcurrencyException` to `OfferConcurrencyException`. |
+| R13 | Legacy `EfCoreOfferRepository.UpdateAndSave` translates `DbUpdateConcurrencyException` to `OfferConcurrencyException`. |
 | R14 | Existing indexes and constraints in configuration files are preserved. |
 | R15 | Multi-row business rules are enforced by an atomic service with one transaction and one `SaveChangesAsync` per attempt (Section 20). |
-| R16 | Atomic services catch only `DbUpdateConcurrencyException`, the documented SQLite codes (5, 6, and 19/2067 where a unique index is the safety net). Never `Exception` without a filter. |
+| R16 | Use specific exceptions and preserve documented retries. Applicable failures include `DbUpdateConcurrencyException` and SQLite codes 5, 6 and 19/2067 where a unique index is the safety net. |
 | R17 | Expected business outcomes of atomic services are typed results, never exceptions. |
 | R18 | Nothing in persistence logs request data. |
-| R19 | `dotnet build` succeeds with no errors or warnings. |
+| R19 | Build with no errors and no new warnings. Report existing warnings. |
 
 ---
 
@@ -607,7 +463,7 @@ in `.gitignore`.
 - Does not generate unit or integration tests (testing skills). Concurrency tests for atomic
   services belong to the integration-testing skill and use a file-based SQLite database with
   one `DbContext` and one connection per concurrent request.
-- Does not generate EF Core migrations or edit `Program.cs`.
+- For a requested schema change, follow §13. Changes to startup are coordinated with its owner.
 - Does not add packages or a separate Infrastructure project.
 
 ---
@@ -618,36 +474,19 @@ in `.gitignore`.
 - [ ] Existing indexes, constraints and conversions are preserved.
 - [ ] `Offer.Version` is still `.IsConcurrencyToken()`.
 - [ ] No persistence code writes `Version` directly.
-- [ ] Repository interfaces and their sync signatures are unchanged.
+- [ ] Existing callers are compatible and new commands use async reads and the scoped unit of work.
 - [ ] Every new service is registered as Scoped in `AddPersistence`, below the existing registrations.
 - [ ] Atomic services follow Section 20 (retry loop, `ChangeTracker.Clear()`, one transaction, one save).
-- [ ] No handler references EF Core, `DbContext`, `DbSet<T>` or SQLite.
-- [ ] `dotnet build` succeeds with no errors or warnings.
+- [ ] Read-only queries use projections without N+1 queries.
+- [ ] `dotnet build` succeeds with no errors or new warnings.
 
 ---
 
-## 18. Example of expected output (repository update)
+## 18. Example references
 
-```csharp
-public bool Update(Offer offer)
-{
-    if (!db.Offers.Any(o => o.Id == offer.Id)) return false;
-
-    db.Offers.Update(offer);
-    try
-    {
-        db.SaveChanges();
-    }
-    catch (DbUpdateConcurrencyException exception)
-    {
-        throw new OfferConcurrencyException(offer.Id, exception);
-    }
-
-    return true;
-}
-```
-
-For an atomic service example see Section 21.5.
+Read the tracked async methods in `EfCoreOfferRepository` and the scoped
+`IUnitOfWork` binding in `PersistenceExtensions`. For an atomic service example,
+see Section 21.5.
 
 ---
 
@@ -671,7 +510,7 @@ and write**, and concurrent requests could otherwise all pass the check on stale
 Examples: one active candidacy per student and offer, at most five active candidacies per
 student, accepted candidacies not exceeding `MaximumAvailableSlots`.
 
-Do not split such a decision across several repository calls — each would save separately.
+Keep the read, checks, writes and retry policy in the existing atomic service.
 
 ### 20.2 Mandatory structure
 
@@ -776,7 +615,9 @@ var acceptedCount = await db.InternshipCandidacies.CountAsync(
 changed = candidacy.Accept(acceptedCount < offer.MaximumAvailableSlots);
 
 if (changed && candidacy.Status == InternshipCandidacyStatus.Accepted)
-    offer.RegisterAcceptedSlot();   // same SaveChanges: Offers row guarded by Version
+{
+    offer.RegisterAcceptedSlot(); // The same save checks Offer.Version.
+}
 ```
 
 ### 21.6 Self-check
@@ -786,4 +627,4 @@ if (changed && candidacy.Status == InternshipCandidacyStatus.Accepted)
 - [ ] `RegisterAcceptedSlot()` is called only after a transition to `Accepted`.
 - [ ] `IsClosed` and `Deadline` are not checked.
 - [ ] Exhausted retries return `ConcurrencyConflict`.
-- [ ] `dotnet build` succeeds with no errors or warnings.
+- [ ] `dotnet build` succeeds with no errors or new warnings.

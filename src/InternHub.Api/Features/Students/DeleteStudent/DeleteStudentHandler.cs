@@ -7,7 +7,7 @@ public sealed class DeleteStudentHandler(IStudentRepository students) : IDeleteS
 {
     public Result<bool> Handle(DeleteStudentCommand command)
     {
-        var deleted = students.Delete(command.Id);
+        var deleted = students.DeleteAndSave(command.Id);
 
         return deleted
             ? Result<bool>.Success(true)

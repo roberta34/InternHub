@@ -7,7 +7,7 @@ public sealed class DeleteOfferHandler(IOfferRepository offers) : IDeleteOfferHa
 {
     public Result<bool> Handle(DeleteOfferCommand command)
     {
-        var deleted = offers.Delete(command.Id);
+        var deleted = offers.DeleteAndSave(command.Id);
 
         return deleted
             ? Result<bool>.Success(true)

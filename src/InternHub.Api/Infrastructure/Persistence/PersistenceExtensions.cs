@@ -1,4 +1,5 @@
 using InternHub.Api.Domain.AIHistory;
+using InternHub.Api.Domain.Common;
 using InternHub.Api.Domain.Offers;
 using InternHub.Api.Features.InternshipCandidacies.AtomicSubmission;
 using InternHub.Domain.Students;
@@ -115,6 +116,8 @@ public static class PersistenceExtensions
 
         services.AddDbContext<InternHubDbContext>(options =>
             options.UseSqlite(connectionString));
+        services.AddScoped<IUnitOfWork>(serviceProvider =>
+            serviceProvider.GetRequiredService<InternHubDbContext>());
 
         services.AddScoped<IStudentRepository, EfCoreStudentRepository>();
         services.AddScoped<IOfferRepository, EfCoreOfferRepository>();
@@ -124,6 +127,7 @@ public static class PersistenceExtensions
         services.AddScoped<IAtomicCandidacyWithdrawal, EfCoreAtomicCandidacyWithdrawal>();
         services.AddScoped<INotificationOutboxReader, EfCoreNotificationOutboxReader>();
         services.AddScoped<IRecruiterCompanyAccessLookup, UnconfiguredRecruiterCompanyAccessLookup>();
+        services.AddScoped<ISupportSessionLookup, EfCoreSupportSessionLookup>();
         services.AddScoped<IAiEvaluationHistoryRepository>(serviceProvider =>
             new EfCoreAiEvaluationHistoryRepository(
                 serviceProvider.GetRequiredService<InternHubDbContext>(),

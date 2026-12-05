@@ -1,0 +1,122 @@
+[
+  {
+    "id": "17070006-0000-4000-8000-000000000001",
+    "title": "Backend Engineering Intern",
+    "companyName": "Northbridge Labs",
+    "requirements": "C#, ASP.NET Core, SQL",
+    "deadline": "2026-12-19T16:28:48.3106813Z",
+    "maximumAvailableSlots": 1,
+    "isClosed": false,
+    "version": 0
+  },
+  {
+    "id": "17070006-0000-4000-8000-000000000002",
+    "title": "Data Engineering Intern",
+    "companyName": "Northbridge Labs",
+    "requirements": "Python, SQL, Docker",
+    "deadline": "2026-12-20T16:28:48.3106813Z",
+    "maximumAvailableSlots": 3,
+    "isClosed": false,
+    "version": 0
+  },
+  {
+    "id": "17070006-0000-4000-8000-000000000003",
+    "title": "Quality Engineering Intern",
+    "companyName": "Northbridge Labs",
+    "requirements": "C#, Unit Testing, Git",
+    "deadline": "2026-12-21T16:28:48.3106813Z",
+    "maximumAvailableSlots": 3,
+    "isClosed": false,
+    "version": 0
+  },
+  {
+    "id": "17070006-0000-4000-8000-000000000004",
+    "title": "Web API Intern",
+    "companyName": "Northbridge Labs",
+    "requirements": "C#, REST API, PostgreSQL",
+    "deadline": "2026-12-22T16:28:48.3106813Z",
+    "maximumAvailableSlots": 3,
+    "isClosed": false,
+    "version": 0
+  },
+  {
+    "id": "17070006-0000-4000-8000-000000000005",
+    "title": "Cloud Engineering Intern",
+    "companyName": "Northbridge Labs",
+    "requirements": "Docker, Kubernetes, Git",
+    "deadline": "2026-12-23T16:28:48.3106813Z",
+    "maximumAvailableSlots": 3,
+    "isClosed": false,
+    "version": 0
+  },
+  {
+    "id": "17070006-0000-4000-8000-000000000006",
+    "title": "Application Developer Intern",
+    "companyName": "Northbridge Labs",
+    "requirements": ".NET, C#, SQLite",
+    "deadline": "2026-12-24T16:28:48.3106813Z",
+    "maximumAvailableSlots": 3,
+    "isClosed": false,
+    "version": 0
+  },
+  {
+    "id": "17070006-0000-4000-8000-000000000007",
+    "title": "Frontend Engineering Intern",
+    "companyName": "Cedar Software",
+    "requirements": "TypeScript, React, Git",
+    "deadline": "2026-12-25T16:28:48.3106813Z",
+    "maximumAvailableSlots": 3,
+    "isClosed": false,
+    "version": 0
+  },
+  {
+    "id": "17070006-0000-4000-8000-000000000008",
+    "title": "Data Analytics Intern",
+    "companyName": "Cedar Software",
+    "requirements": "Python, SQL, Pandas",
+    "deadline": "2026-12-26T16:28:48.3106813Z",
+    "maximumAvailableSlots": 3,
+    "isClosed": false,
+    "version": 0
+  },
+  {
+    "id": "17070006-0000-4000-8000-000000000009",
+    "title": "Platform Engineering Intern",
+    "companyName": "Cedar Software",
+    "requirements": "Linux, Docker, Git",
+    "deadline": "2026-12-27T16:28:48.3106813Z",
+    "maximumAvailableSlots": 3,
+    "isClosed": false,
+    "version": 0
+  },
+  {
+    "id": "17070006-0000-4000-8000-000000000010",
+    "title": "Full Stack Engineering Intern",
+    "companyName": "Cedar Software",
+    "requirements": "C#, TypeScript, PostgreSQL",
+    "deadline": "2026-12-28T16:28:48.3106813Z",
+    "maximumAvailableSlots": 3,
+    "isClosed": false,
+    "version": 0
+  },
+  {
+    "id": "17070006-0000-4000-8000-000000000011",
+    "title": "Software Testing Intern",
+    "companyName": "Cedar Software",
+    "requirements": "Python, Unit Testing, Git",
+    "deadline": "2026-12-29T16:28:48.3106813Z",
+    "maximumAvailableSlots": 3,
+    "isClosed": false,
+    "version": 0
+  },
+  {
+    "id": "17070006-0000-4000-8000-000000000012",
+    "title": "Database Engineering Intern",
+    "companyName": "Cedar Software",
+    "requirements": "SQL Server, SQL, C#",
+    "deadline": "2026-12-30T16:28:48.3106813Z",
+    "maximumAvailableSlots": 3,
+    "isClosed": false,
+    "version": 0
+  }
+]

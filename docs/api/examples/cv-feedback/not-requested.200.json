@@ -1,0 +1,13 @@
+{
+  "matchedSkills": [
+    "SQL",
+    "C#"
+  ],
+  "missingSkills": [
+    "ASP.NET Core"
+  ],
+  "suggestions": [
+    "Highlight or build hands-on experience with ASP.NET Core to better align with the internship requirements."
+  ],
+  "summary": "Matched 2 of 3 recognized required skill(s); 1 skill(s) are missing."
+}

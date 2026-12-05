@@ -4,8 +4,8 @@ using InternHub.Api.Domain.Offers;
 using InternHub.Api.Features.InternshipCandidacies.ReviewCandidacyWithAi;
 using InternHub.Api.Features.Shared;
 using InternHub.Tests.Unit.InternshipCandidacies.Fakes;
-using InternHub.Tests.Unit.Offers.Fakes;
 using InternHub.Tests.Unit.RecruiterReview.Fakes;
+using InternHub.Tests.Shared.Fakes;
 
 namespace InternHub.Tests.Unit.InternshipCandidacies.ReviewCandidacyWithAi;
 

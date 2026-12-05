@@ -7,7 +7,7 @@ namespace InternHub.Api.Infrastructure.Persistence;
 
 public sealed class EfCoreInternshipCandidacyRepository(InternHubDbContext db) : IInternshipCandidacyRepository
 {
-       public bool Add(InternshipCandidacy candidacy)
+       public bool AddAndSave(InternshipCandidacy candidacy)
        {
               ArgumentNullException.ThrowIfNull(candidacy);
               db.InternshipCandidacies.Add(candidacy);
@@ -56,7 +56,7 @@ public sealed class EfCoreInternshipCandidacyRepository(InternHubDbContext db) :
                c.OfferId == offerId &&
                c.Status == InternshipCandidacyStatus.Accepted);
 
-       public bool Update(InternshipCandidacy candidacy)
+       public bool UpdateAndSave(InternshipCandidacy candidacy)
        {
            ArgumentNullException.ThrowIfNull(candidacy);
 
@@ -68,4 +68,29 @@ public sealed class EfCoreInternshipCandidacyRepository(InternHubDbContext db) :
            db.InternshipCandidacies.Update(candidacy);
            return db.SaveChanges() > 0;
        }
+
+       public Task<InternshipCandidacy?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+           db.InternshipCandidacies
+               .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+
+       public void Add(InternshipCandidacy candidacy)
+       {
+           ArgumentNullException.ThrowIfNull(candidacy);
+           db.InternshipCandidacies.Add(candidacy);
+       }
+
+       public Task<bool> ExistsForStudentAsync(Guid studentId, CancellationToken cancellationToken = default) =>
+           db.InternshipCandidacies
+               .AnyAsync(c => c.StudentId == studentId, cancellationToken);
+
+       public Task<bool> ExistsForOfferAsync(Guid offerId, CancellationToken cancellationToken = default) =>
+           db.InternshipCandidacies
+               .AnyAsync(c => c.OfferId == offerId, cancellationToken);
+
+       public Task<int> CountAcceptedForOfferAsync(Guid offerId, CancellationToken cancellationToken = default) =>
+           db.InternshipCandidacies
+               .CountAsync(
+                   c => c.OfferId == offerId &&
+                        c.Status == InternshipCandidacyStatus.Accepted,
+                   cancellationToken);
 }

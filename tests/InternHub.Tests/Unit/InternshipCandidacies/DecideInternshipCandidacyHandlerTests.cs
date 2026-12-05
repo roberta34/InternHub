@@ -5,7 +5,7 @@ using InternHub.Api.Features.InternshipCandidacies.AtomicDecision;
 using InternHub.Api.Features.InternshipCandidacies.DecideInternshipCandidacy;
 using InternHub.Api.Features.Shared;
 using InternHub.Tests.Unit.InternshipCandidacies.Fakes;
-using InternHub.Tests.Unit.Offers.Fakes;
+using InternHub.Tests.Shared.Fakes;
 
 namespace InternHub.Tests.Unit.InternshipCandidacies;
 

@@ -4,6 +4,7 @@
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <UserSecretsId>internhub-api-dc5447cf-c4c7-41e6-bac5-9f7fe63bf551</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

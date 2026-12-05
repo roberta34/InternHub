@@ -48,6 +48,7 @@ public sealed class CvFeedbackEndpointTests
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Headers.GetValues("X-InternHub-AI-History").Should().Equal("not-requested");
         body.Should().NotBeNull();
         body!.MatchedSkills.Should().Equal("C#");
         body.MissingSkills.Should().Equal("ASP.NET Core");
@@ -78,6 +79,7 @@ public sealed class CvFeedbackEndpointTests
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        response.Headers.Contains("X-InternHub-AI-History").Should().BeFalse();
         error.Should().Contain("student");
         evaluator.Calls.Should().Be(0);
         await AssertOnlyOfferIsPersisted(factory, offer.Id);

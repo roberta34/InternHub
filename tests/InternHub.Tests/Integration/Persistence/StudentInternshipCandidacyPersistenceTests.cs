@@ -46,11 +46,11 @@ public sealed class StudentInternshipCandidacyPersistenceTests
                 .GetRequiredService<IOfferRepository>();
             var db = scope.ServiceProvider.GetRequiredService<InternHubDbContext>();
 
-            studentRepository.Add(new Student(
+            studentRepository.AddAndSave(new Student(
                 studentId,
                 "Ada Lovelace",
                 "ada@example.com")).Should().BeTrue();
-            offerRepository.Add(offer).Should().BeTrue();
+            offerRepository.AddAndSave(offer).Should().BeTrue();
             db.InternshipCandidacies.Add(candidacy);
             db.SaveChanges();
         }
@@ -109,11 +109,11 @@ public sealed class StudentInternshipCandidacyPersistenceTests
                 .GetRequiredService<IOfferRepository>();
             var db = scope.ServiceProvider.GetRequiredService<InternHubDbContext>();
 
-            studentRepository.Add(new Student(
+            studentRepository.AddAndSave(new Student(
                 studentId,
                 "Grace Hopper",
                 "grace@example.com")).Should().BeTrue();
-            offerRepository.Add(offer).Should().BeTrue();
+            offerRepository.AddAndSave(offer).Should().BeTrue();
             db.InternshipCandidacies.Add(new InternshipCandidacy(
                 candidacyId,
                 studentId,
@@ -129,7 +129,7 @@ public sealed class StudentInternshipCandidacyPersistenceTests
             var studentRepository = deleteScope.ServiceProvider
                 .GetRequiredService<IStudentRepository>();
 
-            studentRepository.Delete(studentId).Should().BeTrue();
+            studentRepository.DeleteAndSave(studentId).Should().BeTrue();
         }
 
         // Assert
@@ -174,7 +174,7 @@ public sealed class StudentInternshipCandidacyPersistenceTests
             var offerRepository = setupScope.ServiceProvider
                 .GetRequiredService<IOfferRepository>();
 
-            offerRepository.Add(offer).Should().BeTrue();
+            offerRepository.AddAndSave(offer).Should().BeTrue();
         }
 
         // Act

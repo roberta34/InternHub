@@ -8,6 +8,7 @@ using InternHub.Api.Infrastructure.Auth;
 using InternHub.Api.Infrastructure.AI.History;
 using InternHub.Api.Infrastructure.Identity.Impersonation;
 using InternHub.Api.Infrastructure.Persistence;
+using InternHub.Api.Infrastructure.Persistence.DemoData;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -40,15 +41,13 @@ foreach (var module in featureModules)
 
 var app = builder.Build();
 
-app.UseAuthentication();
-app.UseAuthorization();
-
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<InternHubDbContext>();
     db.MigrateAndBaseline();
 }
 
+await DemoDataSeeding.SeedAsync(app.Services, builder.Configuration, app.Environment);
 await RecruiterSeeder.SeedAsync(app.Services, builder.Configuration, app.Environment);
 await AdminSeeder.SeedAsync(app.Services, builder.Configuration, app.Environment);
 

@@ -8,27 +8,24 @@ includes the application tables, ASP.NET Core Identity tables, notification
 outbox, and `AiEvaluationHistories` with its two indexes. Fresh databases are
 created by applying this migration.
 
-For a populated database without `__EFMigrationsHistory`, startup first runs
-the existing additive `EnsureExistingSqliteSchema` repairs. It then compares
-the SQLite tables, columns, primary keys, indexes, index filters, and foreign
-keys with the current EF model. Only an exact match is marked as already at the
-`Initial` baseline; the application records the migration ID and EF product
-version in `__EFMigrationsHistory`, then applies any later pending migrations.
-It does not drop or recreate existing tables. A mismatch stops startup with the
-missing/different schema elements; resolve those explicitly and retain the
-backup rather than bypassing the check.
+For a populated database without `__EFMigrationsHistory`, startup compares the
+SQLite tables, columns, keys, indexes, index filters, and foreign keys with the
+target schema of each migration, newest first. Startup records the migrations
+through the newest exact match, then applies the pending migrations. If no
+target matches, startup reports schema differences against the closest target
+and leaves the database unstamped.
 
 Production startup no longer calls `EnsureCreated()`. It remains appropriate
 for isolated tests that create disposable SQLite databases, but it does not
 track migration history and must not be used to prepare a production database.
 
-`EnsureExistingSqliteSchema` remains as a compatibility repair during this
-transition. It adds `Offers.RecruiterId` when missing and creates the
-notification outbox and AI history tables/indexes with `IF NOT EXISTS`. The AI
-history schema includes `ExpiresAtUtc`, `IX_AiEvaluationHistories_StudentId_EvaluatedAtUtc`,
-and `IX_AiEvaluationHistories_ExpiresAtUtc`. It does not repair an existing
-partial/incompatible table, create Identity tables, or create the active
-candidacy unique index.
+Before matching, the API can repair a documented legacy schema that otherwise
+matches `Initial` or `AddSupportImpersonation`. The allowed gaps are a missing
+`Offers.RecruiterId` column,
+a missing notification outbox table, and a missing AI history table. Creating
+either table also creates its indexes. Repair and baseline registration share
+a transaction. Databases with existing migration history go straight to EF
+Core migrations.
 
 ### Populated database procedure
 
@@ -80,13 +77,13 @@ and preflight.
    - If Identity tables/indexes are absent, apply the additive Identity SQL
      below. `IF NOT EXISTS` does not fix a partial or incompatible Identity
      table; compare those definitions with the `Initial` migration first.
-   - The API's compatibility initializer adds `Offers.RecruiterId`, the
-     outbox, and AI history schema before checking the baseline. Do not
-     hand-edit those tables to force a match.
+   - The API fills the documented gaps only after confirming the rest of the
+     legacy schema matches `Initial` or `AddSupportImpersonation`. Leave these
+     tables for the API to repair.
 
 4. **Baseline and migrate.** Start the updated API once. For a populated
-   database without migration history, startup marks `Initial` as applied only
-   after the complete schema check succeeds, then runs `Database.Migrate()`.
+   database without migration history, startup records migrations through the
+   newest exact target match, then runs `Database.Migrate()`.
    A schema mismatch is an explicit startup error; do not delete the database
    or manually insert a migration-history row to suppress it. For a fresh
    database, startup applies `Initial` normally.
@@ -101,6 +98,9 @@ and preflight.
    migration's `Down` operation drops its tables.
 
 ### Creating future migrations
+
+Give new required columns a default in the migration. When merging migration
+work, regenerate the snapshot through EF Core.
 
 Install the EF CLI matching the EF Core major version, then create and review a
 migration and its snapshot:

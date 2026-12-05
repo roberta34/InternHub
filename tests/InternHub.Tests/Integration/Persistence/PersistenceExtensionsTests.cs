@@ -1,4 +1,5 @@
 using FluentAssertions;
+using InternHub.Api.Domain.Common;
 using InternHub.Api.Features.InternshipCandidacies.AtomicSubmission;
 using InternHub.Api.Infrastructure.Persistence;
 using InternHub.Api.Infrastructure.Persistence.AtomicSubmission;
@@ -41,5 +42,31 @@ public sealed class PersistenceExtensionsTests
         firstScope.ServiceProvider.GetRequiredService<InternHubDbContext>()
             .Should().BeSameAs(db);
         resolvedTimeProvider.Should().BeSameAs(timeProvider);
+    }
+
+    [Fact]
+    public void Given_PersistenceServices_When_ResolvingUnitOfWork_Then_ReturnsTheScopedDbContext()
+    {
+        // Arrange
+        var services = new ServiceCollection();
+        var configuration = new ConfigurationBuilder().Build();
+
+        services.AddPersistence(configuration);
+        services.AddSingleton(TimeProvider.System);
+
+        using var provider = services.BuildServiceProvider(
+            new ServiceProviderOptions { ValidateScopes = true });
+
+        // Act
+        using var firstScope = provider.CreateScope();
+        var unitOfWork = firstScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+        var db = firstScope.ServiceProvider.GetRequiredService<InternHubDbContext>();
+
+        using var secondScope = provider.CreateScope();
+        var secondUnitOfWork = secondScope.ServiceProvider.GetRequiredService<IUnitOfWork>();
+
+        // Assert
+        unitOfWork.Should().BeSameAs(db);
+        secondUnitOfWork.Should().NotBeSameAs(unitOfWork);
     }
 }

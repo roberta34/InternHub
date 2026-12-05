@@ -1,0 +1,34 @@
+[
+  {
+    "id": "17070007-0000-4000-8000-000000000001",
+    "offerId": "17070006-0000-4000-8000-000000000002",
+    "offerTitle": "Data Engineering Intern",
+    "companyName": "Northbridge Labs",
+    "applicationDate": "2026-12-04T16:28:48.3106813Z",
+    "status": 1
+  },
+  {
+    "id": "17070007-0000-4000-8000-000000000002",
+    "offerId": "17070006-0000-4000-8000-000000000003",
+    "offerTitle": "Quality Engineering Intern",
+    "companyName": "Northbridge Labs",
+    "applicationDate": "2026-12-04T16:28:48.3106813Z",
+    "status": 0
+  },
+  {
+    "id": "17070007-0000-4000-8000-000000000003",
+    "offerId": "17070006-0000-4000-8000-000000000004",
+    "offerTitle": "Web API Intern",
+    "companyName": "Northbridge Labs",
+    "applicationDate": "2026-12-04T16:28:48.3106813Z",
+    "status": 3
+  },
+  {
+    "id": "17070007-0000-4000-8000-000000000004",
+    "offerId": "17070006-0000-4000-8000-000000000005",
+    "offerTitle": "Cloud Engineering Intern",
+    "companyName": "Northbridge Labs",
+    "applicationDate": "2026-12-04T16:28:48.3106813Z",
+    "status": 5
+  }
+]
