@@ -7,6 +7,7 @@ using InternHub.Api.Features.InternshipCandidacies.CreateInternshipCandidacy;
 using InternHub.Api.Infrastructure.Persistence;
 using InternHub.Domain.Students;
 using InternHub.Tests.Integration.Infrastructure;
+using InternHub.Tests.Shared.Fakes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -18,16 +19,21 @@ public sealed class CreateInternshipCandidacyEndpointTests
     private static readonly DateTime Now =
         new(2027, 1, 15, 12, 0, 0, DateTimeKind.Utc);
 
-    [Fact]
-    public async Task Given_EligibleStudentAndOpenOffer_When_Applying_Then_ReturnsCreatedAndPersistsSubmittedCandidacy()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Given_EligibleStudentAndOpenOffer_When_Applying_Then_ReturnsCreatedAndPersistsSubmittedCandidacy(
+        bool includeStudentId)
     {
         // Arrange
-        using var factory = new InternHubSqliteFactory(new FixedTimeProvider(Now));
-        using var client = factory.CreateClient();
         var student = CreateStudent();
+        using var factory = CreateStudentFactory(student.Id);
+        using var client = factory.CreateClient();
         var offer = CreateOffer(Now.AddDays(1));
         await SeedAsync(factory, [student], [offer]);
-        var request = new CreateInternshipCandidacyRequest(student.Id, offer.Id);
+        object request = includeStudentId
+            ? new CreateInternshipCandidacyRequest(StudentId: student.Id, OfferId: offer.Id)
+            : new { offerId = offer.Id };
 
         // Act
         using var response = await client.PostAsJsonAsync("/api/v1/candidacies", request);
@@ -54,37 +60,70 @@ public sealed class CreateInternshipCandidacyEndpointTests
         persisted.Status.Should().Be(InternshipCandidacyStatus.Submitted);
     }
 
-    [Fact]
-    public async Task Given_EmptyStudentId_When_Applying_Then_ReturnsBadRequestWithoutPersisting()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Given_MismatchedStudentId_When_Applying_Then_ReturnsForbiddenWithoutPersisting(bool emptyId)
     {
         // Arrange
-        using var factory = new InternHubSqliteFactory(new FixedTimeProvider(Now));
+        var caller = CreateStudent();
+        var otherStudent = CreateStudent();
+        using var factory = CreateStudentFactory(caller.Id);
         using var client = factory.CreateClient();
         var offer = CreateOffer(Now.AddDays(1));
-        await SeedAsync(factory, [], [offer]);
-        var request = new CreateInternshipCandidacyRequest(Guid.Empty, offer.Id);
+        await SeedAsync(factory, [caller, otherStudent], [offer]);
+        var request = new CreateInternshipCandidacyRequest(
+            StudentId: emptyId ? Guid.Empty : otherStudent.Id, OfferId: offer.Id);
 
         // Act
         using var response = await client.PostAsJsonAsync("/api/v1/candidacies", request);
 
         // Assert
-        response.StatusCode.Should().Be(HttpStatusCode.BadRequest);
-        (await response.Content.ReadAsStringAsync()).Should().Contain("must not be empty");
+        response.StatusCode.Should().Be(HttpStatusCode.Forbidden);
+        (await response.Content.ReadAsStringAsync()).Should().Contain("another student");
 
         using var verificationScope = factory.Services.CreateScope();
         var verificationDb = verificationScope.ServiceProvider.GetRequiredService<InternHubDbContext>();
         (await verificationDb.InternshipCandidacies.AsNoTracking().CountAsync()).Should().Be(0);
     }
 
+    [Theory]
+    [InlineData(null, HttpStatusCode.Unauthorized)]
+    [InlineData("Recruiter", HttpStatusCode.Forbidden)]
+    [InlineData("Admin", HttpStatusCode.Forbidden)]
+    public async Task Given_CallerWithoutStudentIdentity_When_Applying_Then_RejectsWithoutPersisting(
+        string? role, HttpStatusCode expectedStatus)
+    {
+        // Arrange
+        var identity = role is null
+            ? InternHubSqliteFactory.SimulatedIdentity.Anonymous
+            : role == "Recruiter"
+                ? InternHubSqliteFactory.SimulatedIdentity.Recruiter(Guid.NewGuid())
+                : InternHubSqliteFactory.SimulatedIdentity.Admin();
+        using var factory = new InternHubSqliteFactory(new FixedTimeProvider(Now), identity: identity);
+        using var client = factory.CreateClient();
+        var student = CreateStudent();
+        var offer = CreateOffer(Now.AddDays(1));
+        await SeedAsync(factory, [student], [offer]);
+
+        // Act
+        using var response = await client.PostAsJsonAsync("/api/v1/candidacies",
+            new CreateInternshipCandidacyRequest(StudentId: student.Id, OfferId: offer.Id));
+
+        // Assert
+        response.StatusCode.Should().Be(expectedStatus);
+        (await factory.VerifyAsync<InternshipCandidacy, int>(candidacies => candidacies.CountAsync())).Should().Be(0);
+    }
+
     [Fact]
     public async Task Given_MissingStudent_When_Applying_Then_ReturnsNotFoundWithoutPersisting()
     {
         // Arrange
-        using var factory = new InternHubSqliteFactory(new FixedTimeProvider(Now));
+        var studentId = Guid.NewGuid();
+        using var factory = CreateStudentFactory(studentId);
         using var client = factory.CreateClient();
         var offer = CreateOffer(Now.AddDays(1));
         await SeedAsync(factory, [], [offer]);
-        var studentId = Guid.NewGuid();
 
         // Act
         using var response = await client.PostAsJsonAsync(
@@ -104,9 +143,9 @@ public sealed class CreateInternshipCandidacyEndpointTests
     public async Task Given_MissingOffer_When_Applying_Then_ReturnsNotFoundWithoutPersisting()
     {
         // Arrange
-        using var factory = new InternHubSqliteFactory(new FixedTimeProvider(Now));
-        using var client = factory.CreateClient();
         var student = CreateStudent();
+        using var factory = CreateStudentFactory(student.Id);
+        using var client = factory.CreateClient();
         await SeedAsync(factory, [student], []);
         var offerId = Guid.NewGuid();
 
@@ -128,9 +167,9 @@ public sealed class CreateInternshipCandidacyEndpointTests
     public async Task Given_ClosedOffer_When_Applying_Then_ReturnsConflictWithoutPersisting()
     {
         // Arrange
-        using var factory = new InternHubSqliteFactory(new FixedTimeProvider(Now));
-        using var client = factory.CreateClient();
         var student = CreateStudent();
+        using var factory = CreateStudentFactory(student.Id);
+        using var client = factory.CreateClient();
         var offer = CreateOffer(Now.AddDays(1));
         offer.Close();
         await SeedAsync(factory, [student], [offer]);
@@ -153,9 +192,9 @@ public sealed class CreateInternshipCandidacyEndpointTests
     public async Task Given_ExpiredOffer_When_Applying_Then_ReturnsConflictWithoutPersisting()
     {
         // Arrange
-        using var factory = new InternHubSqliteFactory(new FixedTimeProvider(Now));
-        using var client = factory.CreateClient();
         var student = CreateStudent();
+        using var factory = CreateStudentFactory(student.Id);
+        using var client = factory.CreateClient();
         var offer = CreateOffer(Now.AddTicks(-1));
         await SeedAsync(factory, [student], [offer]);
 
@@ -177,9 +216,9 @@ public sealed class CreateInternshipCandidacyEndpointTests
     public async Task Given_ActiveCandidacyForSameOffer_When_ApplyingAgain_Then_ReturnsConflictAndDoesNotAddRows()
     {
         // Arrange
-        using var factory = new InternHubSqliteFactory(new FixedTimeProvider(Now));
-        using var client = factory.CreateClient();
         var student = CreateStudent();
+        using var factory = CreateStudentFactory(student.Id);
+        using var client = factory.CreateClient();
         var offer = CreateOffer(Now.AddDays(1));
         var existing = CreateCandidacy(
             student.Id,
@@ -208,9 +247,9 @@ public sealed class CreateInternshipCandidacyEndpointTests
     public async Task Given_FiveActiveCandidacies_When_ApplyingToAnotherOffer_Then_ReturnsConflictAndDoesNotAddRows()
     {
         // Arrange
-        using var factory = new InternHubSqliteFactory(new FixedTimeProvider(Now));
-        using var client = factory.CreateClient();
         var student = CreateStudent();
+        using var factory = CreateStudentFactory(student.Id);
+        using var client = factory.CreateClient();
         var activeOffers = Enumerable.Range(0, 5)
             .Select(_ => CreateOffer(Now.AddDays(1)))
             .ToArray();
@@ -245,11 +284,9 @@ public sealed class CreateInternshipCandidacyEndpointTests
     public async Task Given_FourActiveCandidaciesAndTwoConcurrentApplications_When_Applying_Then_OnlyOneReachesTheFiveActiveLimit()
     {
         // Arrange
-        using var factory = new InternHubSqliteFactory(
-            new FixedTimeProvider(Now),
-            useSeparateConnections: true);
-        using var client = factory.CreateClient();
         var student = CreateStudent();
+        using var factory = CreateStudentFactory(student.Id, useSeparateConnections: true);
+        using var client = factory.CreateClient();
         var existingOffers = Enumerable.Range(0, 4)
             .Select(_ => CreateOffer(Now.AddDays(1)))
             .ToArray();
@@ -351,8 +388,7 @@ public sealed class CreateInternshipCandidacyEndpointTests
         await db.SaveChangesAsync();
     }
 
-    private sealed class FixedTimeProvider(DateTime utcNow) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => new(utcNow);
-    }
+    private static InternHubSqliteFactory CreateStudentFactory(Guid studentId, bool useSeparateConnections = false) =>
+        new(new FixedTimeProvider(Now), useSeparateConnections: useSeparateConnections,
+            identity: InternHubSqliteFactory.SimulatedIdentity.Student(studentId));
 }
