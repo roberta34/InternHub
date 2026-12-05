@@ -95,6 +95,8 @@ internal sealed class CommonDemoDataSeeder(
                 user.Id == account.Id ||
                 user.NormalizedEmail == normalizedEmail ||
                 user.NormalizedUserName == normalizedName ||
+                (user.Email != null && user.Email.Trim().ToUpper() == normalizedEmail) ||
+                (user.UserName != null && user.UserName.Trim().ToUpper() == normalizedName) ||
                 (account.StudentId != null && user.StudentId == account.StudentId) ||
                 (account.RecruiterId != null && user.RecruiterId == account.RecruiterId))
             .ToListAsync(cancellationToken);
@@ -108,6 +110,8 @@ internal sealed class CommonDemoDataSeeder(
         if (existing is not null)
         {
             if (existing.NormalizedEmail != normalizedEmail || existing.NormalizedUserName != normalizedName ||
+                users.NormalizeEmail(existing.Email) != normalizedEmail ||
+                users.NormalizeName(existing.UserName) != normalizedName ||
                 existing.StudentId != account.StudentId || existing.RecruiterId != account.RecruiterId ||
                 !(await users.GetRolesAsync(existing)).SequenceEqual([account.Role], StringComparer.OrdinalIgnoreCase))
             {
