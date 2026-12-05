@@ -47,9 +47,9 @@ using (var scope = app.Services.CreateScope())
     db.MigrateAndBaseline();
 }
 
+await DemoDataSeeding.SeedAsync(app.Services, builder.Configuration, app.Environment);
 await RecruiterSeeder.SeedAsync(app.Services, builder.Configuration, app.Environment);
 await AdminSeeder.SeedAsync(app.Services, builder.Configuration, app.Environment);
-await DemoDataSeeding.SeedAsync(app.Services, builder.Configuration, app.Environment);
 
 app.UseAuthentication();
 app.UseAuthorization();
