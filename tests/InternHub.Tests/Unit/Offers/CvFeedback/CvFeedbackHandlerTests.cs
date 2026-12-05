@@ -652,6 +652,16 @@ public sealed class CvFeedbackHandlerTests
             var offer = GetById(id);
             return offer is not null && _offers.Remove(offer);
         }
+
+        public Task<Offer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            GetByIdCallCount++;
+            return Task.FromResult(_offers.SingleOrDefault(offer => offer.Id == id));
+        }
+
+        public void Add(Offer offer) => _offers.Add(offer);
+
+        public void Remove(Offer offer) => _offers.Remove(offer);
     }
 
     private sealed class FakeRecruiterEvaluationService(

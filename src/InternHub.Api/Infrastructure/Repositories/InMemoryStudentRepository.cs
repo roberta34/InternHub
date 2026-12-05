@@ -24,4 +24,11 @@ public sealed class InMemoryStudentRepository : IStudentRepository
     }
 
     public bool DeleteAndSave(Guid id) => _store.TryRemove(id, out _);
+
+    public Task<Student?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_store.TryGetValue(id, out var s) ? s : null);
+
+    public void Add(Student student) => _store.TryAdd(student.Id, student);
+
+    public void Remove(Student student) => _store.TryRemove(student.Id, out _);
 }

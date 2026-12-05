@@ -25,4 +25,8 @@ public interface IInternshipCandidacyRepository
 
     [Obsolete("Saves immediately. Change the tracked entity and call IUnitOfWork.SaveChangesAsync.")]
     bool UpdateAndSave(InternshipCandidacy candidacy);
+
+    Task<InternshipCandidacy?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    void Add(InternshipCandidacy candidacy);
 }

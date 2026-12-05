@@ -40,4 +40,19 @@ public class InMemoryOfferRepository : IOfferRepository
     {
         return _offers.TryRemove(id, out _);
     }
+
+    public Task<Offer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return Task.FromResult(_offers.TryGetValue(id, out var offer) ? offer : null);
+    }
+
+    public void Add(Offer offer)
+    {
+        _offers.TryAdd(offer.Id, offer);
+    }
+
+    public void Remove(Offer offer)
+    {
+        _offers.TryRemove(offer.Id, out _);
+    }
 }

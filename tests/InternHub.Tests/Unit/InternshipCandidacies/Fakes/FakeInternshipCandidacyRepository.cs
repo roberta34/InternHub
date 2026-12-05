@@ -76,6 +76,15 @@ internal sealed class FakeInternshipCandidacyRepository : IInternshipCandidacyRe
         return true;
     }
 
+    public Task<InternshipCandidacy?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_candidacies.SingleOrDefault(candidacy => candidacy.Id == id));
+
+    public void Add(InternshipCandidacy candidacy)
+    {
+        AddCallCount++;
+        _candidacies.Add(candidacy);
+    }
+
     private static bool IsActive(InternshipCandidacyStatus status) =>
         status is InternshipCandidacyStatus.Submitted
             or InternshipCandidacyStatus.Shortlisted

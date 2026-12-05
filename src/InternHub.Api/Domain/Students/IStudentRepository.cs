@@ -16,4 +16,10 @@ public interface IStudentRepository
 
     [Obsolete("Saves immediately. Use Remove and IUnitOfWork.SaveChangesAsync.")]
     bool DeleteAndSave(Guid id);
+
+    Task<Student?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    void Add(Student student);
+
+    void Remove(Student student);
 }

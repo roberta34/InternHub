@@ -16,4 +16,10 @@ public interface IOfferRepository
 
     [Obsolete("Saves immediately. Use Remove and IUnitOfWork.SaveChangesAsync.")]
     bool DeleteAndSave(Guid id);
+
+    Task<Offer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+
+    void Add(Offer offer);
+
+    void Remove(Offer offer);
 }

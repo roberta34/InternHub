@@ -79,4 +79,23 @@ public sealed class EfCoreStudentRepository(InternHubDbContext db) : IStudentRep
         db.SaveChanges();
         return true;
     }
+
+    public Task<Student?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return db.Students
+            .Include(s => s.InternshipCandidacies)
+            .FirstOrDefaultAsync(s => s.Id == id, cancellationToken);
+    }
+
+    public void Add(Student student)
+    {
+        ArgumentNullException.ThrowIfNull(student);
+        db.Students.Add(student);
+    }
+
+    public void Remove(Student student)
+    {
+        ArgumentNullException.ThrowIfNull(student);
+        db.Students.Remove(student);
+    }
 }

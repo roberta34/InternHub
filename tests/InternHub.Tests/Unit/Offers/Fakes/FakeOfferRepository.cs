@@ -52,4 +52,18 @@ internal sealed class FakeOfferRepository : IOfferRepository
         var offer = GetById(id);
         return offer is not null && Offers.Remove(offer);
     }
+
+    public Task<Offer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        GetByIdCallCount++;
+        return Task.FromResult(Offers.SingleOrDefault(offer => offer.Id == id));
+    }
+
+    public void Add(Offer offer)
+    {
+        AddedOffers.Add(offer);
+        Offers.Add(offer);
+    }
+
+    public void Remove(Offer offer) => Offers.Remove(offer);
 }

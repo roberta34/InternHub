@@ -60,4 +60,23 @@ public sealed class EfCoreOfferRepository(InternHubDbContext db) : IOfferReposit
         db.SaveChanges();
         return true;
     }
+
+    public Task<Offer?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        return db.Offers
+            .Include(o => o.InternshipCandidacies)
+            .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
+    }
+
+    public void Add(Offer offer)
+    {
+        ArgumentNullException.ThrowIfNull(offer);
+        db.Offers.Add(offer);
+    }
+
+    public void Remove(Offer offer)
+    {
+        ArgumentNullException.ThrowIfNull(offer);
+        db.Offers.Remove(offer);
+    }
 }

@@ -68,4 +68,14 @@ public sealed class EfCoreInternshipCandidacyRepository(InternHubDbContext db) :
            db.InternshipCandidacies.Update(candidacy);
            return db.SaveChanges() > 0;
        }
+
+       public Task<InternshipCandidacy?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+           db.InternshipCandidacies
+               .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);
+
+       public void Add(InternshipCandidacy candidacy)
+       {
+           ArgumentNullException.ThrowIfNull(candidacy);
+           db.InternshipCandidacies.Add(candidacy);
+       }
 }

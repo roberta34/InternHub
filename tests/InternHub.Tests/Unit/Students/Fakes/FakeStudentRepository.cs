@@ -38,4 +38,14 @@ internal sealed class FakeStudentRepository : IStudentRepository
     }
 
     public bool DeleteAndSave(Guid id) => _students.Remove(id);
+
+    public Task<Student?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        GetByIdCallCount++;
+        return Task.FromResult(_students.TryGetValue(id, out var student) ? student : null);
+    }
+
+    public void Add(Student student) => _students.Add(student.Id, student);
+
+    public void Remove(Student student) => _students.Remove(student.Id);
 }
