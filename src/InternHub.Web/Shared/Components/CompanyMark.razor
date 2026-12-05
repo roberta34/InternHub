@@ -1,0 +1,50 @@
+<span @attributes="AdditionalAttributes"
+      class="@CssClass"
+      role="img"
+      aria-label="@AccessibleName">
+    @Initials
+</span>
+
+@code {
+    /// <summary>Company name used to derive initials and provide the accessible image name.</summary>
+    [Parameter, EditorRequired]
+    public string CompanyName { get; set; } = string.Empty;
+
+    /// <summary>Additional HTML attributes applied to the initials mark.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string AccessibleName => string.IsNullOrWhiteSpace(CompanyName)
+        ? "Company"
+        : CompanyName.Trim();
+
+    private string Initials
+    {
+        get
+        {
+            var words = CompanyName
+                .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries)
+                .Select(word => word.FirstOrDefault(char.IsLetterOrDigit))
+                .Where(character => character != default)
+                .ToArray();
+
+            return words.Length switch
+            {
+                0 => "—",
+                1 => GetSingleWordInitials(CompanyName),
+                _ => string.Concat(char.ToUpperInvariant(words[0]), char.ToUpperInvariant(words[^1]))
+            };
+        }
+    }
+
+    private string CssClass => CssClassBuilder.Build(
+        "company-mark",
+        string.Empty,
+        AdditionalAttributes);
+
+    private static string GetSingleWordInitials(string companyName)
+    {
+        var characters = companyName.Where(char.IsLetterOrDigit).Take(2).ToArray();
+        return string.Concat(characters.Select(char.ToUpperInvariant));
+    }
+}

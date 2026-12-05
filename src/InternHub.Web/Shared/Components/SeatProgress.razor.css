@@ -1,0 +1,45 @@
+.seat-progress {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-panel);
+}
+
+.seat-progress__status,
+.seat-progress__counts {
+    margin: 0;
+}
+
+.seat-progress__status {
+    color: var(--color-accent);
+    font-weight: 700;
+}
+
+.seat-progress__counts {
+    color: var(--color-muted);
+    font-size: 0.9rem;
+}
+
+.seat-progress__track {
+    height: 0.65rem;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--color-panel-2);
+}
+
+.seat-progress__fill {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: var(--color-success);
+}
+
+.seat-progress__fill--few {
+    background: var(--color-warning);
+}
+
+.seat-progress__fill--full {
+    background: var(--color-error);
+}

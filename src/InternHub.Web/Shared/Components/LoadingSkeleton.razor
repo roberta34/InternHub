@@ -1,0 +1,45 @@
+<div @attributes="AdditionalAttributes"
+     class="@CssClass"
+     role="status"
+     aria-label="@Label"
+     aria-busy="true">
+    <span class="visually-hidden">@Label</span>
+    @if (ShowHeading)
+    {
+        <span class="loading-skeleton__line loading-skeleton__line--heading" aria-hidden="true"></span>
+    }
+    @for (var index = 0; index < LineCount; index++)
+    {
+        <span class="loading-skeleton__line"
+              aria-hidden="true"
+              style="@GetLineStyle(index)"></span>
+    }
+</div>
+
+@code {
+    /// <summary>Number of text-like skeleton placeholders to render.</summary>
+    [Parameter]
+    public int Lines { get; set; } = 3;
+
+    /// <summary>Whether to render a wider heading placeholder before text lines.</summary>
+    [Parameter]
+    public bool ShowHeading { get; set; }
+
+    /// <summary>Accessible status announced while the content is loading.</summary>
+    [Parameter]
+    public string Label { get; set; } = "Loading content...";
+
+    /// <summary>Additional HTML attributes applied to the loading region.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private int LineCount => Math.Clamp(Lines, 1, 12);
+
+    private string CssClass => CssClassBuilder.Build(
+        "loading-skeleton",
+        string.Empty,
+        AdditionalAttributes);
+
+    private static string GetLineStyle(int index) =>
+        index % 3 == 2 ? "width: 62%;" : "width: 100%;";
+}

@@ -1,0 +1,152 @@
+@page "/sign-in"
+@layout AuthenticationLayout
+@using System.ComponentModel.DataAnnotations
+@using InternHub.Web.Shell.Api
+@inject IAuthSessionService AuthSession
+@inject NavigationManager NavigationManager
+
+<PageTitle>Sign in — InternHub</PageTitle>
+
+<section class="auth-form-card" aria-labelledby="sign-in-title">
+    <p class="auth-form-card__eyebrow">Welcome back</p>
+    <h2 id="sign-in-title">Sign in to InternHub</h2>
+    <p class="auth-form-card__intro">Pick up where your next chapter begins.</p>
+
+    @if (Registered == "true")
+    {
+        <p class="auth-feedback auth-feedback--success" role="status">
+            Your account is ready. Sign in to continue.
+        </p>
+    }
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <p class="auth-feedback auth-feedback--error" role="alert">@errorMessage</p>
+    }
+
+    <EditForm EditContext="editContext" OnValidSubmit="HandleSignInAsync">
+        <DataAnnotationsValidator />
+        <div class="auth-field">
+            <label for="sign-in-email">Email address</label>
+            <InputText id="sign-in-email"
+                       class="auth-input"
+                       type="email"
+                       autocomplete="username"
+                       inputmode="email"
+                       maxlength="256"
+                       aria-invalid="@HasErrors(nameof(SignInForm.Email))"
+                       aria-describedby="sign-in-email-errors"
+                       @bind-Value="form.Email" />
+            <div id="sign-in-email-errors" class="auth-field__validation">
+                <ValidationMessage For="@(() => form.Email)" />
+            </div>
+        </div>
+
+        <div class="auth-field">
+            <label for="sign-in-password">Password</label>
+            <InputText id="sign-in-password"
+                       class="auth-input"
+                       type="password"
+                       autocomplete="current-password"
+                       aria-invalid="@HasErrors(nameof(SignInForm.Password))"
+                       aria-describedby="sign-in-password-errors"
+                       @bind-Value="form.Password" />
+            <div id="sign-in-password-errors" class="auth-field__validation">
+                <ValidationMessage For="@(() => form.Password)" />
+            </div>
+        </div>
+
+        <button class="auth-submit" type="submit" disabled="@isSubmitting">
+            @if (isSubmitting)
+            {
+                <span>Signing in…</span>
+            }
+            else
+            {
+                <span>Sign in</span>
+            }
+        </button>
+        @if (isSubmitting)
+        {
+            <p class="auth-pending" role="status">Checking your account…</p>
+        }
+    </EditForm>
+
+    <p class="auth-form-card__switch">
+        New to InternHub? <a href="@AppRoutes.Register">Create a student account</a>
+    </p>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "returnUrl")]
+    [Parameter]
+    public string? ReturnUrl { get; set; }
+
+    [SupplyParameterFromQuery(Name = "registered")]
+    [Parameter]
+    public string? Registered { get; set; }
+
+    private readonly SignInForm form = new();
+    private EditContext editContext = default!;
+    private bool isSubmitting;
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        editContext = new EditContext(form);
+    }
+
+    private bool HasErrors(string propertyName) =>
+        editContext.GetValidationMessages(new FieldIdentifier(form, propertyName)).Any();
+
+    private async Task HandleSignInAsync()
+    {
+        if (isSubmitting)
+        {
+            return;
+        }
+
+        isSubmitting = true;
+        errorMessage = null;
+        try
+        {
+            var result = await AuthSession.LoginAsync(
+                new LoginRequest(form.Email.Trim(), form.Password));
+            if (!result.IsSuccess)
+            {
+                errorMessage = LoginErrorMessage(result.Error!);
+                return;
+            }
+
+            var destination = AuthenticationUiNavigation.TryGetSafeReturnUrl(
+                ReturnUrl,
+                NavigationManager.BaseUri,
+                out var safeReturnUrl)
+                    ? safeReturnUrl
+                    : AuthenticationUiNavigation.LandingRouteFor(result.Value!.Role);
+            NavigationManager.NavigateTo(destination);
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private static string LoginErrorMessage(ApiError error) => error.Type switch
+    {
+        ApiErrorType.Unauthorized => "The email or password is incorrect.",
+        ApiErrorType.Validation => "Check your email and password, then try again.",
+        ApiErrorType.Network => "We couldn’t reach InternHub. Check your connection and try again.",
+        ApiErrorType.ServiceUnavailable => "Sign in is temporarily unavailable. Please try again shortly.",
+        _ => "We couldn’t sign you in right now. Please try again."
+    };
+
+    private sealed class SignInForm
+    {
+        [Required(ErrorMessage = "Enter your email address.")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Enter your password.")]
+        public string Password { get; set; } = string.Empty;
+    }
+}

@@ -1,0 +1,30 @@
+@inherits LayoutComponentBase
+
+<div class="authentication-layout">
+    <aside class="authentication-editorial" aria-label="InternHub career connection">
+        <a class="authentication-brand" href="@AppRoutes.Home" aria-label="InternHub home">
+            internhub<span>.</span>
+        </a>
+        <div class="authentication-editorial__copy">
+            <p class="authentication-eyebrow">A thoughtful next step</p>
+            <h1>Your career starts with a connection.</h1>
+            <p>Meet the people and opportunities that help your next chapter take shape.</p>
+        </div>
+        <img class="authentication-editorial__image"
+             src="images/auth-editorial.svg"
+             alt=""
+             aria-hidden="true" />
+        <p class="authentication-editorial__note">Find your place. Build what comes next.</p>
+    </aside>
+
+    <main class="authentication-main">
+        <div class="authentication-main__top">
+            <a class="authentication-main__home" href="@AppRoutes.Home">Back to home</a>
+            <ThemeToggle />
+        </div>
+        <div class="authentication-main__content">
+            @Body
+        </div>
+        <p class="authentication-main__footer">University internships, made better.</p>
+    </main>
+</div>

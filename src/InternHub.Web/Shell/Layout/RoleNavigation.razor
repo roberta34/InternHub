@@ -1,0 +1,38 @@
+@implements IDisposable
+@inject ICurrentUserContext CurrentUserContext
+@inject ISupportNavigationState SupportNavigationState
+
+<nav id="role-navigation"
+     class="role-navigation @(IsOpen ? "role-navigation--open" : null)"
+     aria-label="Primary navigation">
+    @foreach (var item in NavigationDefinitions.ForUser(
+        CurrentUserContext.CurrentUser,
+        SupportNavigationState))
+    {
+        <NavLink class="role-navigation__link" href="@item.Route">
+            @item.Label
+        </NavLink>
+    }
+</nav>
+
+@code {
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    protected override void OnInitialized()
+    {
+        CurrentUserContext.CurrentUserChanged += OnNavigationStateChanged;
+        SupportNavigationState.StateChanged += OnNavigationStateChanged;
+    }
+
+    public void Dispose()
+    {
+        CurrentUserContext.CurrentUserChanged -= OnNavigationStateChanged;
+        SupportNavigationState.StateChanged -= OnNavigationStateChanged;
+    }
+
+    private void OnNavigationStateChanged(object? sender, EventArgs eventArgs)
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+}

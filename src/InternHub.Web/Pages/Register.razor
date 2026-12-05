@@ -1,0 +1,152 @@
+@page "/register"
+@layout AuthenticationLayout
+@using System.ComponentModel.DataAnnotations
+@using InternHub.Web.Shell.Api
+@inject IAuthSessionService AuthSession
+@inject NavigationManager NavigationManager
+
+<PageTitle>Create an account — InternHub</PageTitle>
+
+<section class="auth-form-card" aria-labelledby="register-title">
+    <p class="auth-form-card__eyebrow">Make your next move</p>
+    <h2 id="register-title">Create your account</h2>
+    <p class="auth-form-card__intro">Start connecting with opportunities made for you.</p>
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <p class="auth-feedback auth-feedback--error" role="alert">@errorMessage</p>
+    }
+
+    <EditForm EditContext="editContext" OnValidSubmit="HandleRegisterAsync">
+        <DataAnnotationsValidator />
+        <div class="auth-field">
+            <label for="register-name">Full name</label>
+            <InputText id="register-name"
+                       class="auth-input"
+                       autocomplete="name"
+                       maxlength="200"
+                       aria-invalid="@HasErrors(nameof(RegisterForm.FullName))"
+                       aria-describedby="register-name-errors"
+                       @bind-Value="form.FullName" />
+            <div id="register-name-errors" class="auth-field__validation">
+                <ValidationMessage For="@(() => form.FullName)" />
+            </div>
+        </div>
+
+        <div class="auth-field">
+            <label for="register-email">Email address</label>
+            <InputText id="register-email"
+                       class="auth-input"
+                       type="email"
+                       autocomplete="email"
+                       inputmode="email"
+                       maxlength="256"
+                       aria-invalid="@HasErrors(nameof(RegisterForm.Email))"
+                       aria-describedby="register-email-errors"
+                       @bind-Value="form.Email" />
+            <div id="register-email-errors" class="auth-field__validation">
+                <ValidationMessage For="@(() => form.Email)" />
+            </div>
+        </div>
+
+        <div class="auth-field">
+            <label for="register-password">Password</label>
+            <InputText id="register-password"
+                       class="auth-input"
+                       type="password"
+                       autocomplete="new-password"
+                       aria-invalid="@HasErrors(nameof(RegisterForm.Password))"
+                       aria-describedby="register-password-errors"
+                       @bind-Value="form.Password" />
+            <div id="register-password-errors" class="auth-field__validation">
+                <ValidationMessage For="@(() => form.Password)" />
+            </div>
+        </div>
+
+        <button class="auth-submit" type="submit" disabled="@isSubmitting">
+            @if (isSubmitting)
+            {
+                <span>Creating account…</span>
+            }
+            else
+            {
+                <span>Create student account</span>
+            }
+        </button>
+        @if (isSubmitting)
+        {
+            <p class="auth-pending" role="status">Creating your account…</p>
+        }
+    </EditForm>
+
+    <p class="auth-form-card__switch">
+        Already have an account? <a href="@AppRoutes.SignIn">Sign in</a>
+    </p>
+</section>
+
+@code {
+    private readonly RegisterForm form = new();
+    private EditContext editContext = default!;
+    private bool isSubmitting;
+    private string? errorMessage;
+
+    protected override void OnInitialized()
+    {
+        editContext = new EditContext(form);
+    }
+
+    private bool HasErrors(string propertyName) =>
+        editContext.GetValidationMessages(new FieldIdentifier(form, propertyName)).Any();
+
+    private async Task HandleRegisterAsync()
+    {
+        if (isSubmitting)
+        {
+            return;
+        }
+
+        isSubmitting = true;
+        errorMessage = null;
+        try
+        {
+            var result = await AuthSession.RegisterStudentAsync(new RegisterStudentRequest(
+                form.FullName.Trim(),
+                form.Email.Trim(),
+                form.Password));
+            if (!result.IsSuccess)
+            {
+                errorMessage = RegistrationErrorMessage(result.Error!);
+                return;
+            }
+
+            NavigationManager.NavigateTo($"{AppRoutes.SignIn}?registered=true");
+        }
+        finally
+        {
+            isSubmitting = false;
+        }
+    }
+
+    private static string RegistrationErrorMessage(ApiError error) => error.Type switch
+    {
+        ApiErrorType.Validation => "Check the details above and try again.",
+        ApiErrorType.Conflict => "An account with this email already exists. Try signing in instead.",
+        ApiErrorType.Network => "We couldn’t reach InternHub. Your details are still here; try again when connected.",
+        ApiErrorType.ServiceUnavailable => "Account creation is temporarily unavailable. Please try again shortly.",
+        _ => "We couldn’t create your account right now. Your details are still here; please try again."
+    };
+
+    private sealed class RegisterForm
+    {
+        [Required(ErrorMessage = "Enter your full name.")]
+        [StringLength(200, ErrorMessage = "Your name must be 200 characters or fewer.")]
+        public string FullName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Enter your email address.")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Enter a password.")]
+        public string Password { get; set; } = string.Empty;
+    }
+}

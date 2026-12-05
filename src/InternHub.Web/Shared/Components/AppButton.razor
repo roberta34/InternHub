@@ -1,0 +1,63 @@
+<button @attributes="AdditionalAttributes"
+        type="@Type"
+        class="@CssClass"
+        disabled="@(Disabled || IsLoading)"
+        aria-busy="@(IsLoading ? "true" : null)"
+        @onclick="HandleClickAsync">
+    @if (IsLoading)
+    {
+        <span class="app-button__spinner" aria-hidden="true"></span>
+        <span>@LoadingText</span>
+    }
+    else
+    {
+        @ChildContent
+    }
+</button>
+
+@code {
+    /// <summary>Content shown while the button is idle.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Visual and semantic intent of the button; defaults to Primary.</summary>
+    [Parameter]
+    public ButtonVariant Variant { get; set; } = ButtonVariant.Primary;
+
+    /// <summary>Button dimensions; defaults to Medium.</summary>
+    [Parameter]
+    public ButtonSize Size { get; set; } = ButtonSize.Medium;
+
+    /// <summary>Native button type; defaults to button to avoid accidental form submission.</summary>
+    [Parameter]
+    public string Type { get; set; } = "button";
+
+    /// <summary>Prevents interaction when true.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>Shows a busy indicator, loading text, and disables interaction.</summary>
+    [Parameter]
+    public bool IsLoading { get; set; }
+
+    /// <summary>Text announced while the button is loading.</summary>
+    [Parameter]
+    public string LoadingText { get; set; } = "Working...";
+
+    /// <summary>Callback invoked after an enabled button is clicked.</summary>
+    [Parameter]
+    public EventCallback<MouseEventArgs> OnClick { get; set; }
+
+    /// <summary>Additional HTML attributes, including caller-provided classes.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string CssClass => CssClassBuilder.Build(
+        "app-button",
+        $"app-button--{Variant.ToString().ToLowerInvariant()}",
+        $"app-button--{Size.ToString().ToLowerInvariant()}",
+        AdditionalAttributes);
+
+    private Task HandleClickAsync(MouseEventArgs eventArgs) =>
+        Disabled || IsLoading ? Task.CompletedTask : OnClick.InvokeAsync(eventArgs);
+}

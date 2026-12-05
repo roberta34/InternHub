@@ -1,0 +1,113 @@
+.site-header {
+    border-bottom: 1px solid var(--color-line);
+    background: var(--color-panel);
+}
+
+.site-header__inner {
+    display: grid;
+    min-height: 5.5rem;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-8);
+}
+
+.brand {
+    display: inline-flex;
+    width: fit-content;
+    flex-direction: column;
+    color: var(--color-ink);
+    line-height: 1;
+    text-decoration: none;
+}
+
+.brand:hover .brand__name {
+    color: var(--color-accent);
+}
+
+.brand__name {
+    font-family: var(--font-heading);
+    font-size: 1.75rem;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+}
+
+.brand__tagline {
+    margin-top: var(--space-1);
+    color: var(--color-muted);
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+}
+
+.site-header__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+}
+
+.site-header__notification-slot {
+    display: flex;
+    align-items: center;
+}
+
+.navigation-toggle {
+    display: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    padding: var(--space-2);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+    background: var(--color-panel);
+}
+
+.navigation-toggle span {
+    display: block;
+    width: 1.25rem;
+    height: 2px;
+    margin: 4px auto;
+    background: var(--color-ink);
+}
+
+@media (max-width: 1180px) {
+    .site-header__inner {
+        gap: var(--space-5);
+    }
+}
+
+@media (max-width: 900px) {
+    .site-header__inner {
+        position: relative;
+        min-height: 4.75rem;
+        grid-template-columns: auto 1fr auto;
+        gap: var(--space-4);
+    }
+
+    .navigation-toggle {
+        display: block;
+        justify-self: end;
+    }
+
+    .site-header__actions {
+        justify-self: end;
+    }
+}
+
+@media (max-width: 600px) {
+    .site-header__inner {
+        grid-template-columns: minmax(0, 1fr) auto auto;
+        gap: var(--space-2);
+    }
+
+    .brand__name {
+        font-size: 1.5rem;
+    }
+
+    .brand__tagline {
+        font-size: 0.53rem;
+        letter-spacing: 0.11em;
+    }
+
+    .site-header__actions {
+        gap: var(--space-1);
+    }
+}

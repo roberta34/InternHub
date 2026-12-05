@@ -1,0 +1,42 @@
+@implements IDisposable
+@inject ICurrentUserContext CurrentUserContext
+@inject NavigationManager NavigationManager
+@inject ISupportNavigationState SupportNavigationState
+
+@if (CanNavigate)
+{
+    @Allowed
+}
+else
+{
+    @Denied
+}
+
+@code {
+    [Parameter]
+    public RenderFragment? Allowed { get; set; }
+
+    [Parameter]
+    public RenderFragment? Denied { get; set; }
+
+    private bool CanNavigate => SupportNavigationState.CanNavigateTo(
+        CurrentUserContext.CurrentUser,
+        NavigationManager.ToBaseRelativePath(NavigationManager.Uri));
+
+    protected override void OnInitialized()
+    {
+        CurrentUserContext.CurrentUserChanged += OnStateChanged;
+        SupportNavigationState.StateChanged += OnStateChanged;
+    }
+
+    public void Dispose()
+    {
+        CurrentUserContext.CurrentUserChanged -= OnStateChanged;
+        SupportNavigationState.StateChanged -= OnStateChanged;
+    }
+
+    private void OnStateChanged(object? sender, EventArgs eventArgs)
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+}

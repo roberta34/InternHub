@@ -1,0 +1,53 @@
+<section class="support-session-banner support-session-banner--@Status.ToString().ToLowerInvariant()"
+         aria-label="Support session"
+         aria-live="polite">
+    <div class="support-session-banner__details">
+        <p class="support-session-banner__status">@StatusText</p>
+        @if (!string.IsNullOrWhiteSpace(StudentName))
+        {
+            <p class="support-session-banner__student">@StudentName</p>
+        }
+        @if (!string.IsNullOrWhiteSpace(ExpiryText))
+        {
+            <p class="support-session-banner__expiry">@ExpiryText</p>
+        }
+    </div>
+    @if (OnEnd.HasDelegate)
+    {
+        <button class="support-session-banner__end"
+                type="button"
+                disabled="@(Status == SupportSessionStatus.Inactive)"
+                @onclick="OnEnd">
+            @EndLabel
+        </button>
+    }
+</section>
+
+@code {
+    /// <summary>Student identity provided by the owning support-session feature.</summary>
+    [Parameter]
+    public string? StudentName { get; set; }
+
+    /// <summary>Expiry information provided by the owning support-session feature.</summary>
+    [Parameter]
+    public string? ExpiryText { get; set; }
+
+    /// <summary>Current support-session state provided by its lifecycle owner.</summary>
+    [Parameter]
+    public SupportSessionStatus Status { get; set; } = SupportSessionStatus.Inactive;
+
+    /// <summary>Callback requesting the owner to end the current session.</summary>
+    [Parameter]
+    public EventCallback OnEnd { get; set; }
+
+    /// <summary>Visible and accessible label for the optional end action.</summary>
+    [Parameter]
+    public string EndLabel { get; set; } = "End support session";
+
+    private string StatusText => Status switch
+    {
+        SupportSessionStatus.Active => "Support session active",
+        SupportSessionStatus.Reconnecting => "Reconnecting to support session",
+        _ => "Support session inactive"
+    };
+}

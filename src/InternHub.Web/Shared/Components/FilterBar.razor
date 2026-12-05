@@ -1,0 +1,31 @@
+<section class="filter-bar" aria-label="@AriaLabel">
+    <div class="filter-bar__controls">
+        @ChildContent
+    </div>
+    @if (OnClear.HasDelegate)
+    {
+        <button class="filter-bar__clear"
+                type="button"
+                @onclick="OnClear">
+            @ClearLabel
+        </button>
+    }
+</section>
+
+@code {
+    /// <summary>Feature-owned filter controls.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Accessible name for the filter controls.</summary>
+    [Parameter]
+    public string AriaLabel { get; set; } = "Filters";
+
+    /// <summary>Optional callback that clears the feature-owned filter values.</summary>
+    [Parameter]
+    public EventCallback OnClear { get; set; }
+
+    /// <summary>Visible label for the optional clear action.</summary>
+    [Parameter]
+    public string ClearLabel { get; set; } = "Clear filters";
+}

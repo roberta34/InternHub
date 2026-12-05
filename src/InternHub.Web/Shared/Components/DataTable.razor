@@ -1,0 +1,110 @@
+@typeparam TItem
+
+<section class="data-table">
+    @if (Loading)
+    {
+        <div class="data-table__state" aria-busy="true">
+            @if (LoadingTemplate is not null)
+            {
+                @LoadingTemplate
+            }
+            else
+            {
+                <LoadingIndicator Label="@LoadingMessage" />
+            }
+        </div>
+    }
+    else if (Items.Count == 0)
+    {
+        <div class="data-table__state" role="status">
+            @if (EmptyTemplate is not null)
+            {
+                @EmptyTemplate
+            }
+            else
+            {
+                <p>@EmptyMessage</p>
+            }
+        </div>
+    }
+    else
+    {
+        <div class="data-table__scroll-region"
+             role="region"
+             aria-label="@TableLabel"
+             tabindex="0">
+            <table class="data-table__table">
+                <thead>
+                    <tr>
+                        @HeaderTemplate
+                        @if (ActionsTemplate is not null)
+                        {
+                            <th scope="col">@ActionsLabel</th>
+                        }
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Items)
+                    {
+                        <tr>
+                            @if (RowTemplate is not null)
+                            {
+                                @RowTemplate(item)
+                            }
+                            @if (ActionsTemplate is not null)
+                            {
+                                <td class="data-table__actions">@ActionsTemplate(item)</td>
+                            }
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    }
+</section>
+
+@code {
+    /// <summary>Rows to render; the table performs no data retrieval.</summary>
+    [Parameter]
+    public IReadOnlyList<TItem> Items { get; set; } = Array.Empty<TItem>();
+
+    /// <summary>Renders the column header cells inside the table header row.</summary>
+    [Parameter]
+    public RenderFragment? HeaderTemplate { get; set; }
+
+    /// <summary>Renders the data cells for each strongly typed row.</summary>
+    [Parameter]
+    public RenderFragment<TItem>? RowTemplate { get; set; }
+
+    /// <summary>Optional action-cell content rendered for each row.</summary>
+    [Parameter]
+    public RenderFragment<TItem>? ActionsTemplate { get; set; }
+
+    /// <summary>Accessible heading for the optional action column.</summary>
+    [Parameter]
+    public string ActionsLabel { get; set; } = "Actions";
+
+    /// <summary>Shows the loading state instead of rows or the empty state.</summary>
+    [Parameter]
+    public bool Loading { get; set; }
+
+    /// <summary>Accessible message shown while loading if no custom template is supplied.</summary>
+    [Parameter]
+    public string LoadingMessage { get; set; } = "Loading...";
+
+    /// <summary>Message shown when there are no rows and no custom empty template.</summary>
+    [Parameter]
+    public string EmptyMessage { get; set; } = "No results found.";
+
+    /// <summary>Optional custom content shown when there are no rows.</summary>
+    [Parameter]
+    public RenderFragment? EmptyTemplate { get; set; }
+
+    /// <summary>Optional custom loading content.</summary>
+    [Parameter]
+    public RenderFragment? LoadingTemplate { get; set; }
+
+    /// <summary>Accessible name for the horizontally scrollable table region.</summary>
+    [Parameter]
+    public string TableLabel { get; set; } = "Results";
+}

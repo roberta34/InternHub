@@ -1,0 +1,11 @@
+<PageTitle>@Route.Label</PageTitle>
+
+<section class="development-route" aria-labelledby="development-route-title">
+    <h1 id="development-route-title">@Route.Label</h1>
+    <p role="status">This registered feature route is still in development.</p>
+</section>
+
+@code {
+    [Parameter, EditorRequired]
+    public required NavigationItem Route { get; set; }
+}

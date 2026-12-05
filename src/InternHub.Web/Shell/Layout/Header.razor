@@ -1,0 +1,87 @@
+@implements IDisposable
+@inject ICurrentUserContext CurrentUserContext
+@inject IShellExtensionSlots ExtensionSlots
+@inject ISupportNavigationState SupportNavigationState
+
+<header class="site-header">
+    <div class="app-container site-header__inner">
+        <a class="brand" href="@HomeRoute" aria-label="@BrandAriaLabel">
+            <span class="brand__name">internhub.</span>
+            <span class="brand__tagline">YOUR NEXT CHAPTER</span>
+        </a>
+
+        @if (HasRoleNavigation)
+        {
+            <button type="button"
+                    class="navigation-toggle"
+                    aria-label="Toggle primary navigation"
+                    aria-controls="role-navigation"
+                    aria-expanded="@navigationOpen"
+                    @onclick="ToggleNavigation">
+                <span aria-hidden="true"></span>
+                <span aria-hidden="true"></span>
+                <span aria-hidden="true"></span>
+            </button>
+        }
+
+        <RoleNavigation IsOpen="navigationOpen" />
+
+        <div class="site-header__actions">
+            @if (ShowsRecruiterNotifications)
+            {
+                <div class="site-header__notification-slot"
+                     data-shell-slot="recruiter-notifications"
+                     aria-label="Recruiter notifications">
+                    @ExtensionSlots.RecruiterNotifications
+                </div>
+            }
+            <UserMenu />
+            <ThemeToggle />
+        </div>
+    </div>
+</header>
+
+@code {
+    private bool navigationOpen;
+
+    private string HomeRoute =>
+        SupportNavigationState.CanNavigateTo(CurrentUserContext.CurrentUser, AppRoutes.Home)
+            ? AppRoutes.Home
+            : AppRoutes.AdminSupportProfile;
+
+    private string BrandAriaLabel => HomeRoute == AppRoutes.Home
+        ? "InternHub home"
+        : "Support profile";
+
+    private bool HasRoleNavigation =>
+        NavigationDefinitions.ForUser(
+            CurrentUserContext.CurrentUser,
+            SupportNavigationState).Count > 0;
+
+    private bool ShowsRecruiterNotifications =>
+        CurrentUserContext.CurrentUser.IsAuthenticated &&
+        CurrentUserContext.CurrentUser.Role == UserRole.Recruiter &&
+        ExtensionSlots.RecruiterNotifications is not null;
+
+    protected override void OnInitialized()
+    {
+        CurrentUserContext.CurrentUserChanged += OnShellStateChanged;
+        SupportNavigationState.StateChanged += OnShellStateChanged;
+    }
+
+    private void ToggleNavigation()
+    {
+        navigationOpen = !navigationOpen;
+    }
+
+    public void Dispose()
+    {
+        CurrentUserContext.CurrentUserChanged -= OnShellStateChanged;
+        SupportNavigationState.StateChanged -= OnShellStateChanged;
+    }
+
+    private void OnShellStateChanged(object? sender, EventArgs eventArgs)
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+}

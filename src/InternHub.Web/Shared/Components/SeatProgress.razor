@@ -1,0 +1,67 @@
+@inject ICurrentUserContext CurrentUserContext
+
+@if (IsRecruiter)
+{
+    <section class="seat-progress" aria-label="Recruiter seat availability">
+        <div class="seat-progress__summary">
+            <p class="seat-progress__status">@StatusText</p>
+            <p class="seat-progress__counts">@Accepted of @MaxSeats seats accepted · @Remaining seats remaining</p>
+        </div>
+        <div class="seat-progress__track"
+             role="progressbar"
+             aria-label="Accepted seats"
+             aria-valuemin="0"
+             aria-valuemax="@ProgressMaximum"
+             aria-valuenow="@ProgressValue"
+             aria-valuetext="@($"{Accepted} of {MaxSeats} accepted; {Remaining} remaining")">
+            <span class="seat-progress__fill seat-progress__fill--@StatusClass"
+                  style="@($"width: {ProgressPercent}%")"></span>
+        </div>
+    </section>
+}
+
+@code {
+    /// <summary>Accepted seat count supplied by the recruiter feature.</summary>
+    [Parameter, EditorRequired]
+    public int Accepted { get; set; }
+
+    /// <summary>Maximum seat count supplied by the recruiter feature.</summary>
+    [Parameter, EditorRequired]
+    public int MaxSeats { get; set; }
+
+    /// <summary>Remaining seat count supplied by the recruiter feature.</summary>
+    [Parameter, EditorRequired]
+    public int Remaining { get; set; }
+
+    /// <summary>Remaining seats before the feature applies its few-seats threshold.</summary>
+    [Parameter, EditorRequired]
+    public int FewSeatsThreshold { get; set; }
+
+    private bool IsRecruiter =>
+        CurrentUserContext.CurrentUser.IsAuthenticated &&
+        CurrentUserContext.CurrentUser.Role == UserRole.Recruiter;
+
+    private int ProgressValue => Math.Min(Accepted, MaxSeats);
+    private int ProgressMaximum => Math.Max(MaxSeats, 1);
+    private int ProgressPercent => MaxSeats == 0
+        ? 0
+        : (int)Math.Round((double)ProgressValue / MaxSeats * 100);
+    private bool IsFull => Remaining == 0;
+    private bool HasFewSeats => !IsFull && Remaining <= FewSeatsThreshold;
+    private string StatusText => IsFull
+        ? "Full"
+        : HasFewSeats
+            ? "Few seats available"
+            : "Seats available";
+    private string StatusClass => IsFull ? "full" : HasFewSeats ? "few" : "available";
+
+    protected override void OnParametersSet()
+    {
+        if (Accepted < 0 || MaxSeats < 0 || Remaining < 0 || FewSeatsThreshold < 1)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(Remaining),
+                "Seat counts must be non-negative and the few-seats threshold must be positive.");
+        }
+    }
+}

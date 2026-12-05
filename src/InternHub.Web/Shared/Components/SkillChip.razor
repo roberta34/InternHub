@@ -1,0 +1,18 @@
+<span @attributes="AdditionalAttributes" class="@CssClass">
+    @Label
+</span>
+
+@code {
+    /// <summary>Readable skill name displayed in the neutral chip.</summary>
+    [Parameter]
+    public string Label { get; set; } = "Skill";
+
+    /// <summary>Additional HTML attributes applied to the chip.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string CssClass => CssClassBuilder.Build(
+        "skill-chip",
+        string.Empty,
+        AdditionalAttributes);
+}

@@ -1,0 +1,66 @@
+@* Optional surface: use sparingly; prefer page layout and whitespace over nesting every section in a card. *@
+<article @attributes="AdditionalAttributes" class="@CssClass">
+    @if (HeaderContent is not null || !string.IsNullOrWhiteSpace(Title))
+    {
+        <header class="app-card__header">
+            @if (HeaderContent is not null)
+            {
+                @HeaderContent
+            }
+            else
+            {
+                <h2 class="app-card__title">@Title</h2>
+                @if (!string.IsNullOrWhiteSpace(Subtitle))
+                {
+                    <p class="app-card__subtitle">@Subtitle</p>
+                }
+            }
+        </header>
+    }
+
+    <div class="app-card__body">
+        @ChildContent
+    </div>
+
+    @if (FooterContent is not null)
+    {
+        <footer class="app-card__footer">
+            @FooterContent
+        </footer>
+    }
+</article>
+
+@code {
+    /// <summary>Optional short header rendered when no custom header fragment is supplied.</summary>
+    [Parameter]
+    public string? Title { get; set; }
+
+    /// <summary>Optional supporting text below the title.</summary>
+    [Parameter]
+    public string? Subtitle { get; set; }
+
+    /// <summary>Optional custom header content replacing Title and Subtitle.</summary>
+    [Parameter]
+    public RenderFragment? HeaderContent { get; set; }
+
+    /// <summary>Primary card content.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Optional footer content separated from the body.</summary>
+    [Parameter]
+    public RenderFragment? FooterContent { get; set; }
+
+    /// <summary>Reduces internal spacing when a card is appropriate for the layout.</summary>
+    [Parameter]
+    public bool IsCompact { get; set; }
+
+    /// <summary>Additional HTML attributes, including caller-provided classes.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string CssClass => CssClassBuilder.Build(
+        "app-card",
+        IsCompact ? "app-card--compact" : string.Empty,
+        AdditionalAttributes);
+}

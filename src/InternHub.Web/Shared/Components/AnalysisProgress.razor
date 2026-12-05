@@ -1,0 +1,29 @@
+<div class="analysis-progress"
+     role="status"
+     aria-live="polite"
+     aria-busy="true">
+    <span class="analysis-progress__indicator" aria-hidden="true"></span>
+    <span class="analysis-progress__message">@Message</span>
+    @if (OnCancel.HasDelegate)
+    {
+        <button class="analysis-progress__cancel"
+                type="button"
+                @onclick="OnCancel">
+            @CancelLabel
+        </button>
+    }
+</div>
+
+@code {
+    /// <summary>Informational status supplied by the owning AI feature.</summary>
+    [Parameter, EditorRequired]
+    public string Message { get; set; } = string.Empty;
+
+    /// <summary>Callback requesting cancellation of the owning AI operation.</summary>
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    /// <summary>Visible and accessible label for the optional cancel action.</summary>
+    [Parameter]
+    public string CancelLabel { get; set; } = "Cancel";
+}

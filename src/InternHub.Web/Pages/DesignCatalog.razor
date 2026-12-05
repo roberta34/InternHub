@@ -1,0 +1,270 @@
+@page "/_design"
+@layout MainLayout
+@inject IEnumerable<IDevelopmentRouteCatalog> DevelopmentRouteCatalogs
+@inject ToastService Toasts
+
+@if (!IsDevelopmentCatalogAvailable)
+{
+    <PageTitle>404 — Not found</PageTitle>
+    <section aria-labelledby="design-unavailable-title">
+        <h1 id="design-unavailable-title">404 — Not found</h1>
+        <p>The requested page does not exist.</p>
+    </section>
+}
+else
+{
+    <PageTitle>Development design catalog</PageTitle>
+    <PageHeader Eyebrow="Development only"
+                Title="Shared component catalog"
+                Description="Local presentation examples for shared UI. No feature APIs or live business data are used." />
+
+    <div class="design-catalog">
+        <section class="design-catalog__section" aria-labelledby="catalog-buttons">
+            <h2 id="catalog-buttons">Buttons and links</h2>
+            <div class="design-catalog__row">
+                <AppButton OnClick="ShowInfoToast">Primary</AppButton>
+                <AppButton Variant="ButtonVariant.Secondary">Secondary</AppButton>
+                <AppButton Variant="ButtonVariant.Ghost">Ghost</AppButton>
+                <AppButton Variant="ButtonVariant.Danger">Danger</AppButton>
+                <AppButton Disabled="true">Disabled</AppButton>
+                <AppButton IsLoading="true" LoadingText="Saving...">Save</AppButton>
+                <TextLink Href="/_design">Enabled link</TextLink>
+                <TextLink Href="/_design" Disabled="true">Disabled link</TextLink>
+            </div>
+        </section>
+
+        <section class="design-catalog__section" aria-labelledby="catalog-feedback">
+            <h2 id="catalog-feedback">Feedback and loading</h2>
+            <div class="design-catalog__stack">
+                <AppAlert Variant="AlertVariant.Info" Title="Information">Informational content.</AppAlert>
+                <AppAlert Variant="AlertVariant.Success" Title="Success">The presentation action completed.</AppAlert>
+                <AppAlert Variant="AlertVariant.Warning" Title="Warning">Review this information.</AppAlert>
+                <AppAlert Variant="AlertVariant.Error" Title="Error">The presentation action could not continue.</AppAlert>
+                <Toast Message="Warning presentation notification." Variant="AlertVariant.Warning" />
+                <LoadingIndicator Label="Loading example..." />
+                <LoadingSkeleton Lines="3" ShowHeading="true" Label="Loading example rows..." />
+                <AnalysisProgress Message="Example analysis request is pending." OnCancel="CancelAnalysis" />
+            </div>
+        </section>
+
+        <section class="design-catalog__section" aria-labelledby="catalog-content">
+            <h2 id="catalog-content">Content and status</h2>
+            <div class="design-catalog__row">
+                <StatusBadge Text="Available" Variant="StatusBadgeVariant.Success" />
+                <StatusBadge Text="In review" Variant="StatusBadgeVariant.Warning" />
+                <StatusBadge Text="Unavailable" Variant="StatusBadgeVariant.Error" />
+                <StatusBadge Text="Informational" Variant="StatusBadgeVariant.Info" />
+                <StatusBadge Text="Support" Variant="StatusBadgeVariant.Support" />
+                <SkillChip Label="C#" />
+                <SkillChip Label="Accessible design" />
+                <CompanyMark CompanyName="North Star Labs" />
+                <TextLink Href="/_design" AccessibleLabel="Open the design catalog">Read details</TextLink>
+            </div>
+            <EmptyState Title="No saved examples"
+                        Description="This empty state contains no live account data." />
+            <AppCard Title="Shared card" Subtitle="Optional, use sparingly">
+                <ChildContent>Cards remain optional and should not dominate page layouts.</ChildContent>
+                <FooterContent>Footer content</FooterContent>
+            </AppCard>
+            <FormField Id="catalog-field"
+                       Label="Example field"
+                       Required="true"
+                       HelpText="This local example does not submit data."
+                       Error="Example validation message; no data was submitted."
+                       Input="RenderExampleInput" />
+        </section>
+
+        <section class="design-catalog__section" aria-labelledby="catalog-data">
+            <h2 id="catalog-data">Data and filters</h2>
+            <FilterBar AriaLabel="Catalog filters" OnClear="ClearFilter">
+                <label class="design-catalog__filter">
+                    Example filter
+                    <select aria-label="Example filter">
+                        <option>All examples</option>
+                        <option>Presentation only</option>
+                    </select>
+                </label>
+            </FilterBar>
+            <div class="design-catalog__table">
+                <DataTable TItem="CatalogRow"
+                           Items="@VisibleRows"
+                           Loading="@_isTableLoading"
+                           TableLabel="Synthetic catalog rows"
+                           LoadingMessage="Loading local examples..."
+                           EmptyMessage="No local examples."
+                           HeaderTemplate="RenderTableHeaders"
+                           RowTemplate="RenderTableRow"
+                           ActionsTemplate="RenderTableAction">
+                </DataTable>
+            </div>
+            <div class="design-catalog__controls">
+                <AppButton OnClick="ToggleTableLoading">Toggle loading</AppButton>
+                <AppButton Variant="ButtonVariant.Secondary" OnClick="ToggleEmptyRows">Toggle empty state</AppButton>
+            </div>
+            <Tabs Items="@CatalogTabs"
+                  SelectedValue="@_selectedTab"
+                  SelectedValueChanged="SelectTab"
+                  AriaLabel="Catalog examples" />
+            <p class="design-catalog__selection">Selected tab: @_selectedTab</p>
+            <Pager Page="@_page"
+                   PageSize="@_pageSize"
+                   TotalCount="@(_showZeroResults ? 0 : 12)"
+                   PageChanged="ChangePage"
+                   PageSizeChanged="ChangePageSize" />
+            <p class="design-catalog__selection">Synthetic page: @_page · Page size: @_pageSize · 12 local items</p>
+            <div class="design-catalog__controls">
+                <AppButton Variant="ButtonVariant.Ghost" OnClick="ToggleZeroResults">Toggle zero results</AppButton>
+            </div>
+        </section>
+
+        <section class="design-catalog__section" aria-labelledby="catalog-interactions">
+            <h2 id="catalog-interactions">Interactive components</h2>
+            <div class="design-catalog__row">
+                <AppButton OnClick="OpenConfirmation">Open confirmation dialog</AppButton>
+                <AppButton Variant="ButtonVariant.Secondary" OnClick="ShowSuccessToast">Show success toast</AppButton>
+                <AppButton Variant="ButtonVariant.Ghost" OnClick="ShowErrorToast">Show error toast</AppButton>
+                <AppButton Variant="ButtonVariant.Ghost" OnClick="ShowWarningToast">Show warning toast</AppButton>
+            </div>
+            <ConfirmDialog IsOpen="@_confirmationOpen"
+                           Title="Confirm presentation action?"
+                           ConfirmLabel="Continue"
+                           CancelLabel="Cancel"
+                           OnConfirm="ConfirmPresentationAction"
+                           OnCancel="CancelConfirmation"
+                           IsOpenChanged="SetConfirmationOpen">
+                This local demonstration has no backend side effects.
+            </ConfirmDialog>
+            <p class="design-catalog__selection" role="status">@_confirmationStatus</p>
+            <div class="design-catalog__stack">
+                <p class="design-catalog__note">Recruiter-only presentation example; values are synthetic and not live seat data.</p>
+                <SeatProgress Accepted="3"
+                              MaxSeats="12"
+                              Remaining="9"
+                              FewSeatsThreshold="2" />
+                <p class="design-catalog__note">Presentation-only support banner; no support session or lifecycle is created.</p>
+                <SupportSessionBanner StudentName="Example student"
+                                      ExpiryText="Example expiry text supplied for presentation"
+                                      Status="SupportSessionStatus.Reconnecting"
+                                      OnEnd="EndPresentationSession" />
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    private static readonly IReadOnlyList<CatalogRow> AllRows =
+    [
+        new(1, "Example row 1", "Available"),
+        new(2, "Example row 2", "In review"),
+        new(3, "Example row 3", "Available"),
+        new(4, "Example row 4", "In review"),
+        new(5, "Example row 5", "Available"),
+        new(6, "Example row 6", "In review"),
+        new(7, "Example row 7", "Available"),
+        new(8, "Example row 8", "In review"),
+        new(9, "Example row 9", "Available"),
+        new(10, "Example row 10", "In review"),
+        new(11, "Example row 11", "Available"),
+        new(12, "Example row 12", "In review")
+    ];
+
+    private static readonly IReadOnlyList<TabDefinition> CatalogTabs =
+    [
+        new("All", "all", 12),
+        new("Available", "available", 6),
+        new("In review", "review", 6)
+    ];
+
+    private bool _confirmationOpen;
+    private bool _isTableLoading;
+    private bool _showEmptyRows;
+    private bool _showZeroResults;
+    private int _page = 1;
+    private int _pageSize = 5;
+    private string _selectedTab = "all";
+    private string _confirmationStatus = "No action taken.";
+
+    private bool IsDevelopmentCatalogAvailable => DevelopmentRouteCatalogs.Any();
+    private IReadOnlyList<CatalogRow> VisibleRows => _showEmptyRows
+        ? Array.Empty<CatalogRow>()
+        : AllRows.Skip((_page - 1) * _pageSize).Take(_pageSize).ToArray();
+
+    private static RenderFragment RenderExampleInput(FormFieldInputContext inputContext) => builder =>
+    {
+        builder.OpenElement(0, "input");
+        builder.AddAttribute(1, "id", inputContext.InputId);
+        builder.AddAttribute(2, "type", "text");
+        builder.AddAttribute(3, "aria-required", inputContext.IsRequired ? "true" : "false");
+        builder.AddAttribute(4, "aria-invalid", inputContext.IsInvalid ? "true" : "false");
+        builder.AddAttribute(5, "aria-describedby", inputContext.DescribedBy);
+        builder.CloseElement();
+    };
+
+    private static RenderFragment RenderTableHeaders => builder =>
+    {
+        builder.OpenElement(0, "th");
+        builder.AddAttribute(1, "scope", "col");
+        builder.AddContent(2, "Example item");
+        builder.CloseElement();
+        builder.OpenElement(3, "th");
+        builder.AddAttribute(4, "scope", "col");
+        builder.AddContent(5, "Example state");
+        builder.CloseElement();
+    };
+
+    private static RenderFragment<CatalogRow> RenderTableRow => row => builder =>
+    {
+        builder.OpenElement(0, "td");
+        builder.AddContent(1, row.Name);
+        builder.CloseElement();
+        builder.OpenElement(2, "td");
+        builder.AddContent(3, row.Status);
+        builder.CloseElement();
+    };
+
+    private RenderFragment<CatalogRow> RenderTableAction => row => builder =>
+    {
+        builder.OpenElement(0, "button");
+        builder.AddAttribute(1, "type", "button");
+        builder.AddAttribute(2, "aria-label", $"Inspect {row.Name}");
+        builder.AddAttribute(3, "onclick", EventCallback.Factory.Create(this, ShowInfoToast));
+        builder.AddContent(4, "Inspect");
+        builder.CloseElement();
+    };
+
+    private void OpenConfirmation() => _confirmationOpen = true;
+
+    private Task ConfirmPresentationAction()
+    {
+        _confirmationStatus = "Presentation action confirmed.";
+        return Task.CompletedTask;
+    }
+
+    private Task CancelConfirmation()
+    {
+        _confirmationStatus = "Presentation action cancelled.";
+        return Task.CompletedTask;
+    }
+
+    private void SetConfirmationOpen(bool isOpen) => _confirmationOpen = isOpen;
+    private void ShowInfoToast() => Toasts.Info("Informational presentation notification.");
+    private void ShowSuccessToast() => Toasts.Success("Success presentation notification.");
+    private void ShowErrorToast() => Toasts.Error("Error presentation notification.");
+    private void ShowWarningToast() => Toasts.Warning("Warning presentation notification.");
+    private void CancelAnalysis() => _confirmationStatus = "Presentation analysis cancellation requested.";
+    private void EndPresentationSession() => _confirmationStatus = "Presentation session end requested.";
+    private void ToggleTableLoading() => _isTableLoading = !_isTableLoading;
+    private void ToggleEmptyRows() => _showEmptyRows = !_showEmptyRows;
+    private void ToggleZeroResults() => _showZeroResults = !_showZeroResults;
+    private void ClearFilter() => _selectedTab = "all";
+    private void SelectTab(string value) => _selectedTab = value;
+    private void ChangePage(int page) => _page = page;
+
+    private void ChangePageSize(int pageSize)
+    {
+        _pageSize = pageSize;
+        _page = 1;
+    }
+
+    private sealed record CatalogRow(int Id, string Name, string Status);
+}

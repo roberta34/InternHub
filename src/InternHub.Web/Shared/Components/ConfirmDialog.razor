@@ -1,0 +1,218 @@
+@implements IAsyncDisposable
+@using Microsoft.AspNetCore.Components.Web
+@inject IJSRuntime JSRuntime
+@inject ILogger<ConfirmDialog> Logger
+
+@if (IsVisible)
+{
+    <div class="confirm-dialog__overlay" @onclick="CancelAsync">
+        <section @ref="_dialog"
+                 class="confirm-dialog"
+                 role="dialog"
+                 aria-modal="true"
+                 aria-labelledby="@TitleId"
+                 tabindex="-1"
+                 @onclick:stopPropagation="true"
+                 @onkeydown="HandleKeyDownAsync">
+            <h2 id="@TitleId" class="confirm-dialog__title">@Title</h2>
+            <div class="confirm-dialog__content">@ChildContent</div>
+            <div class="confirm-dialog__actions">
+                <button class="confirm-dialog__button confirm-dialog__button--cancel"
+                        type="button"
+                        disabled="@_pending"
+                        @onclick="CancelAsync">
+                    @CancelLabel
+                </button>
+                <button class="confirm-dialog__button confirm-dialog__button--confirm"
+                        type="button"
+                        disabled="@_pending"
+                        aria-busy="@(_pending ? "true" : null)"
+                        @onclick="ConfirmAsync">
+                    @if (_pending)
+                    {
+                        @PendingLabel
+                    }
+                    else
+                    {
+                        @ConfirmLabel
+                    }
+                </button>
+            </div>
+        </section>
+    </div>
+}
+
+@code {
+    private ElementReference _dialog;
+    private IJSObjectReference? _focusModule;
+    private bool _visible;
+    private bool _pending;
+    private bool _wasOpen;
+    private bool _focusActive;
+    private bool _focusUnavailable;
+
+    /// <summary>Controls whether the confirmation dialog is shown.</summary>
+    [Parameter]
+    public bool IsOpen { get; set; }
+
+    /// <summary>Required dialog heading and accessible title.</summary>
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    /// <summary>Confirmation details rendered as caller-provided content.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Visible label for the confirmation action.</summary>
+    [Parameter]
+    public string ConfirmLabel { get; set; } = "Confirm";
+
+    /// <summary>Visible label for the cancel action.</summary>
+    [Parameter]
+    public string CancelLabel { get; set; } = "Cancel";
+
+    /// <summary>Confirmation-button label while the callback is pending.</summary>
+    [Parameter]
+    public string PendingLabel { get; set; } = "Working...";
+
+    /// <summary>Callback executed asynchronously when confirmation is selected.</summary>
+    [Parameter]
+    public EventCallback OnConfirm { get; set; }
+
+    /// <summary>Callback invoked when the dialog is cancelled or dismissed.</summary>
+    [Parameter]
+    public EventCallback OnCancel { get; set; }
+
+    /// <summary>Callback notifying the owner that the dialog should close.</summary>
+    [Parameter]
+    public EventCallback<bool> IsOpenChanged { get; set; }
+
+    private bool IsVisible => IsOpen && _visible;
+    private string TitleId { get; } = $"confirm-dialog-title-{Guid.NewGuid():N}";
+
+    protected override void OnParametersSet()
+    {
+        if (IsOpen && !_wasOpen)
+        {
+            _visible = true;
+        }
+
+        _wasOpen = IsOpen;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_focusUnavailable)
+        {
+            return;
+        }
+
+        try
+        {
+            if (IsVisible)
+            {
+                _focusModule ??= await JSRuntime.InvokeAsync<IJSObjectReference>(
+                    "import",
+                    "./js/confirm-dialog.js");
+                if (_focusModule is null)
+                {
+                    return;
+                }
+
+                await _focusModule.InvokeVoidAsync("activate", _dialog);
+                _focusActive = true;
+            }
+            else if (_focusActive && _focusModule is not null)
+            {
+                await _focusModule.InvokeVoidAsync("deactivate");
+                _focusActive = false;
+            }
+        }
+        catch (InvalidOperationException exception)
+        {
+            _focusUnavailable = true;
+            Logger.LogWarning(exception, "Confirmation dialog focus management is unavailable.");
+        }
+        catch (JSDisconnectedException exception)
+        {
+            _focusUnavailable = true;
+            Logger.LogWarning(exception, "Confirmation dialog focus management was disconnected.");
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_focusModule is null)
+        {
+            return;
+        }
+
+        if (_focusActive)
+        {
+            try
+            {
+                await _focusModule.InvokeVoidAsync("deactivate");
+            }
+            catch (JSDisconnectedException exception)
+            {
+                Logger.LogWarning(exception, "Could not restore focus after the dialog was disconnected.");
+            }
+        }
+
+        try
+        {
+            await _focusModule.DisposeAsync();
+        }
+        catch (JSDisconnectedException exception)
+        {
+            Logger.LogWarning(exception, "Could not dispose the confirmation dialog focus module.");
+        }
+    }
+
+    private async Task ConfirmAsync()
+    {
+        if (_pending || !IsVisible)
+        {
+            return;
+        }
+
+        _pending = true;
+        try
+        {
+            await OnConfirm.InvokeAsync();
+            await CloseAsync(notifyCancel: false);
+        }
+        finally
+        {
+            _pending = false;
+        }
+    }
+
+    private async Task CancelAsync()
+    {
+        if (_pending || !IsVisible)
+        {
+            return;
+        }
+
+        await CloseAsync(notifyCancel: true);
+    }
+
+    private async Task HandleKeyDownAsync(KeyboardEventArgs args)
+    {
+        if (args.Key == "Escape")
+        {
+            await CancelAsync();
+        }
+    }
+
+    private async Task CloseAsync(bool notifyCancel)
+    {
+        _visible = false;
+        await IsOpenChanged.InvokeAsync(false);
+        if (notifyCancel)
+        {
+            await OnCancel.InvokeAsync();
+        }
+    }
+}
