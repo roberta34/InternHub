@@ -11,22 +11,22 @@ You generate production code for one vertical slice at a time:
 HTTP Endpoint -> Handler Interface -> Handler -> Repository Interface -> Persistence
 ```
 
-You never edit generated code by hand. If the output is wrong, the fix goes into this file, then the slice is regenerated.
+Edit existing slices in place and preserve callers. When a recurring mistake comes from skill guidance, correct that guidance separately.
 
 ## 1. Before writing anything — read the real code
 
 Never guess names, routes or contracts. Before generating, open and read:
 
 1. `src/InternHub.Api/Program.cs`: how services are registered and how routes are grouped.
-2. The existing slice folder under `Features/<Aggregate>/<UseCase>/` (Sprint 1 version): request/response records, endpoint, current behavior.
+2. The existing slice under `Features/<Aggregate>/<UseCase>/` and `docs/api/sprint7-contracts.md`. Check request/response records, current behavior, target access and ownership.
 3. The Domain entity (`Domain/<Aggregate>/`): public constructor/factory, update methods, how invalid data is reported (exception or result).
-4. The repository interface (`IStudentRepository`, `IOfferRepository`). Use it exactly as it is; never change it. Mirror its sync/async style (in Sprint 1 it is synchronous and returns `bool` / `T?`).
+4. The existing repository and `IUnitOfWork` contracts, or the slice's existing atomic service contract. Prefer async methods in new or migrated slices and preserve existing callers.
 5. `Features/Shared/` (Result type, HTTP mapping, route group). If it exists, reuse it unchanged. Generate it only when it does not exist.
 6. `IFeatureModule` and an existing Sprint 3 feature module, when generating a new feature. New modules must participate in the shared module discovery mechanism instead of adding registrations or endpoint mappings directly to `Program.cs`.
 
 InternHub specifics (verify, do not assume they never change):
 - `Student` is created with `new Student(id, fullName, email)` and normalizes values.
-- `Offer` is created with `new Offer(title, companyName, requirements, deadline, maximumAvailableSlots)`, starts at `Version = 0`, and `Offer.Update(...)` increments `Version` by 1.
+- For an offer created through HTTP, use `Offer.Create(...)` with the Recruiter ID resolved from authentication. Offers start at `Version = 0`, and `Offer.Update(...)` increments `Version` by 1.
 - Dates are `DateTime` (UTC).
 
 If something you need does not exist, stop and report what is missing instead of inventing it.
@@ -67,7 +67,7 @@ Names:
 - Queries: `GetStudentByIdQuery`, `GetStudentsQuery`, `GetOffersQuery`
 - Handlers: `CreateStudentHandler` with interface `ICreateStudentHandler`
 - Namespace = folder path, e.g. `InternHub.Api.Features.Students.CreateStudent`
-- Each handler has one public method returning `Result<T>` for synchronous work. Use `Task<Result<T>> HandleAsync` when the repository or another handler dependency exposes asynchronous operations; never block on asynchronous work.
+- Use `Task<Result<T>> HandleAsync` with `CancellationToken` for new I/O handlers. Keep existing synchronous callers compatible until migrated.
 - Commands and queries are immutable `sealed record`s; classes are `sealed`.
 
 ## 4. Rules
@@ -78,18 +78,19 @@ Names:
    - New Sprint 3+ slices must be grouped in a public, parameterless class implementing `IFeatureModule`. Register their handlers in `RegisterServices(IServiceCollection)` and map their endpoints in `MapEndpoints(RouteGroupBuilder)`. Do not edit `Program.cs` for a new module; the shared discovery loop handles both registrations and endpoint mapping.
 3. Handlers contain the application behavior: orchestration, repository calls, translation of outcomes to Result.
 4. Domain invariants stay in the Domain. Do not duplicate them in the handler. If the Domain signals invalid data by exception, the handler catches only that exception type and returns `Result.Validation`. Never catch in endpoints.
-5. Handlers depend only on repository interfaces. Never on `DbContext`, EF Core or SQLite.
-6. Endpoints only: bind the request, build the Command/Query, call the handler, map the Result to HTTP. No business rules.
+5. Simple commands use async repositories and `IUnitOfWork.SaveChangesAsync` once. Mutate tracked entities with domain methods and use `Add` or `Remove` as needed. Existing atomic services own transaction and retry logic. New or problematic read queries can project directly from `InternHubDbContext` with `AsNoTracking` and no N+1 queries.
+6. Bind the request and authenticated principal, delegate authorization to the relevant policy and existing guard, then invoke the handler and map its result. Check ownership server-side against the real resource. Use explicit authorization metadata and `TypedResults` for new endpoint successes. Keep domain rules in the slice or atomic service.
 7. Expected outcomes (validation, not found, conflict) are returned as Result, never thrown.
 8. Request/Response records are the API contract and are kept unchanged unless the task explicitly changes them. Persistence changes never alter handler interfaces or endpoint contracts.
-9. Do not touch slices you were not asked to generate. When you generate a slice, remove the legacy Sprint 1 files that implemented the same slice (delete a legacy file once it has no content left). Never remove legacy files of other slices.
-10. Do not generate tests, EF code or Postman here.
+9. Limit edits to the requested slice. Keep legacy methods until compilation confirms that callers have migrated.
+10. Use braces for `if`, lookup tables for fixed outcome mappings, specific catches, and `TimeProvider` for time-dependent behavior. Follow the project analyzers.
+11. Do not generate tests, EF configuration or Postman here.
 
 ## 5. Result model
 
-Categories: `Success`, `Validation`, `NotFound`, `Conflict`. A failure carries a message; Validation may carry several.
+Reuse `Result<T>` with `Success`, `Validation`, `NotFound`, `Conflict`, `Unauthorized`, `Forbidden` and `ServiceUnavailable`. A failure carries the `Error` string.
 
-HTTP mapping (implemented once in `Features/Shared/ResultHttpMapping.cs`, used by every endpoint):
+Reuse `ToFailure()` from `Features/Shared/ResultHttpMapping.cs`. It uses a lookup table keyed by `ResultStatus` and rejects `Success` as a failure. Preserve existing HTTP error shapes and use `TypedResults` for new success responses.
 
 | Outcome | Status |
 |---|---|
@@ -97,17 +98,21 @@ HTTP mapping (implemented once in `Features/Shared/ResultHttpMapping.cs`, used b
 | Read success | 200 OK |
 | Update / Delete success | 204 No Content |
 | Validation | 400 Bad Request |
+| Unauthorized | 401, missing or invalid authentication |
+| Forbidden | 403, insufficient role or ownership |
 | NotFound | 404 Not Found |
 | Conflict | 409 Conflict |
+| ServiceUnavailable | 503 ProblemDetails |
 
-`Conflict` is produced only where a real conflict exists (stale `Offer.Version`, concurrency conflict, duplicate resource). Never replace 400 or 404 with 409, and never add a Conflict path to a use case without a conflict rule (e.g. Student Update/Delete). `UpdateOfferHandler` returns `Conflict` when the request `Version` differs from the stored one.
+`Conflict` is produced only where a real conflict exists (stale `Offer.Version`, concurrency conflict, duplicate resource). Never replace 400 or 404 with 409, and add it only for an agreed conflict rule, such as a duplicate email or an FK restriction. `UpdateOfferHandler` returns `Conflict` when the request `Version` differs from the stored one.
 
 ## 6. Routes
 
 New Sprint 3+ modules receive the shared `/api/v1` group through `MapEndpoints(RouteGroupBuilder)` and call each slice's `Endpoint.Map(group)` from there. Do not create another route group or map the same endpoint in `Program.cs`.
 
 - All endpoints map on one shared group: `app.MapGroup("/api/v1")` defined in `Features/Shared/ApiRoutes.cs`.
-- Slices map relative routes only (`"/students"`, `"/students/{id:guid}"`). Never repeat `"/api/v1"` in a slice, except to build the `Location` value, which comes from a shared helper.
+- Slices map relative routes only (`"/students"`, `"/students/{id:guid}"`). Preserve versioned `Location` values.
+- Give new endpoints a unique `.WithName(...)` and explicit `.RequireAuthorization(...)` or `.AllowAnonymous()` according to the agreed contract. Check ownership in the backend using the authenticated Identity Bearer principal and existing Student or Recruiter guards, even when the route has a role policy.
 
 | Verb | Route |
 |---|---|
@@ -123,141 +128,21 @@ New Sprint 3+ modules receive the shared `/api/v1` group through `MapEndpoints(R
 - Create requests do not contain an id. The id is generated in the handler (when the Domain constructor takes an id, as `Student` does) or inside the Domain (when it generates its own, as `Offer` does).
 - Update/Delete/GetById take the id from the route, never from the body.
 
-## 8. Example of expected output
+## 8. Example mapping pattern for a new endpoint
 
-`Features/Shared/Result.cs`
-
-```csharp
-namespace InternHub.Api.Features.Shared;
-
-public enum ResultStatus { Success, Validation, NotFound, Conflict }
-
-public sealed class Result<T>
-{
-    private Result(ResultStatus status, T? value, string? error)
-    {
-        Status = status;
-        Value = value;
-        Error = error;
-    }
-
-    public ResultStatus Status { get; }
-    public T? Value { get; }
-    public string? Error { get; }
-
-    public static Result<T> Success(T value) => new(ResultStatus.Success, value, null);
-    public static Result<T> Validation(string error) => new(ResultStatus.Validation, default, error);
-    public static Result<T> NotFound(string error) => new(ResultStatus.NotFound, default, error);
-    public static Result<T> Conflict(string error) => new(ResultStatus.Conflict, default, error);
-}
-```
-
-`Features/Shared/ResultHttpMapping.cs`
+Select a policy from the actual route contract. Bind the principal and
+cancellation token. The success path uses the appropriate `TypedResults`
+factory, and the failure path delegates to the existing lookup.
 
 ```csharp
-namespace InternHub.Api.Features.Shared;
-
-public static class ResultHttpMapping
-{
-    public static IResult ToFailure<T>(this Result<T> result) => result.Status switch
-    {
-        ResultStatus.Validation => Results.BadRequest(result.Error),
-        ResultStatus.NotFound => Results.NotFound(result.Error),
-        ResultStatus.Conflict => Results.Conflict(result.Error),
-        _ => throw new InvalidOperationException("Success is not a failure.")
-    };
-}
+return result.Status == ResultStatus.Success
+    ? TypedResults.Ok(result.Value)
+    : result.ToFailure();
 ```
 
-`Features/Students/CreateStudent/CreateStudentCommand.cs`
-
-```csharp
-namespace InternHub.Api.Features.Students.CreateStudent;
-
-public sealed record CreateStudentCommand(string FullName, string Email);
-```
-
-`Features/Students/CreateStudent/ICreateStudentHandler.cs`
-
-```csharp
-using InternHub.Api.Features.Shared;
-
-namespace InternHub.Api.Features.Students.CreateStudent;
-
-public interface ICreateStudentHandler
-{
-    Result<CreateStudentResponse> Handle(CreateStudentCommand command);
-}
-```
-
-`Features/Students/CreateStudent/CreateStudentHandler.cs`
-
-```csharp
-using InternHub.Api.Domain.Students;
-using InternHub.Api.Features.Shared;
-
-namespace InternHub.Api.Features.Students.CreateStudent;
-
-public sealed class CreateStudentHandler(IStudentRepository students) : ICreateStudentHandler
-{
-    public Result<CreateStudentResponse> Handle(CreateStudentCommand command)
-    {
-        Student student;
-
-        try
-        {
-            student = new Student(Guid.NewGuid(), command.FullName, command.Email);
-        }
-        catch (ArgumentException exception)
-        {
-            return Result<CreateStudentResponse>.Validation(exception.Message);
-        }
-
-        students.Add(student);
-
-        return Result<CreateStudentResponse>.Success(new CreateStudentResponse(student.Id));
-    }
-}
-```
-
-`Features/Students/CreateStudent/Endpoint.cs`
-
-```csharp
-using InternHub.Api.Features.Shared;
-
-namespace InternHub.Api.Features.Students.CreateStudent;
-
-public static class Endpoint
-{
-    public static void Map(RouteGroupBuilder api) =>
-        api.MapPost("/students", (CreateStudentRequest request, ICreateStudentHandler handler) =>
-        {
-            var result = handler.Handle(new CreateStudentCommand(request.FullName, request.Email));
-
-            return result.Status == ResultStatus.Success
-                ? Results.Created($"/api/v1/students/{result.Value!.Id}", result.Value)
-                : result.ToFailure();
-        });
-}
-```
-
-`Features/Students/StudentFeaturesExtensions.cs`
-
-```csharp
-using InternHub.Api.Features.Students.CreateStudent;
-
-namespace InternHub.Api.Features.Students;
-
-public static class StudentFeaturesExtensions
-{
-    public static IServiceCollection AddStudentFeatures(this IServiceCollection services)
-    {
-        services.AddScoped<ICreateStudentHandler, CreateStudentHandler>();
-
-        return services;
-    }
-}
-```
+For the write pattern, load with `GetByIdAsync` when needed, apply domain
+methods, and save through `IUnitOfWork`. For Apply, Decide and Withdraw,
+reuse their atomic contracts (§13).
 
 ## 9. Self-check before finishing
 
@@ -269,10 +154,10 @@ public static class StudentFeaturesExtensions
 - [ ] No exceptions escape handlers for expected outcomes; no try/catch in endpoints.
 - [ ] Endpoints contain no business rules and use `ResultHttpMapping`.
 - [ ] Routes live on the shared `/api/v1` group; `Location` uses `/api/v1/...`.
-- [ ] 400 / 404 / 409 mapping respected; no artificial 409.
+- [ ] `ToFailure()` preserves 400/401/403/404/409/503, and new routes have typed successes, names and explicit authorization.
 - [ ] IDs come from `Guid.NewGuid()`; no `new Guid()`; create requests carry no id.
 - [ ] Repository interfaces and request/response contracts unchanged.
-- [ ] Legacy Sprint 1 files of the generated slice removed; other slices untouched.
+- [ ] Server-side identity and ownership checks cover the agreed contract, and existing atomic services retain their boundaries.
 - [ ] `dotnet build` succeeds.
 
 ## 10. Report after generating
@@ -283,7 +168,7 @@ End with a short report:
 3. Any production problem noticed (file, expected vs. actual) and any assumption made.
 
 
-## 11. Sprint 3 — InternshipCandidacy slices (override of rules 2, 5 and 6 for these slices)
+## 11. InternshipCandidacy slices
 
 - Folder: `Features/InternshipCandidacies/<UseCase>/`. Namespace = folder path.
 - Registration: one public sealed class `<Name>Module : IFeatureModule` with a public parameterless
@@ -294,20 +179,14 @@ End with a short report:
   `GET /students/{studentId:guid}/candidacies`.
 - Use `IInternshipCandidacyRepository`, `IStudentRepository`, `IOfferRepository` exactly as they are.
 - Time: inject `TimeProvider` and use `timeProvider.GetUtcNow().UtcDateTime`. Never `DateTime.UtcNow`.
-- Create: `CreateInternshipCandidacyRequest(StudentId, OfferId)` is separate from the Command.
-  The handler generates `Guid.NewGuid()`, sets `ApplicationDate` from TimeProvider and status
-  `Submitted`. Success -> 201 with `Location: /api/v1/candidacies/{id}`.
-- Result mapping for Apply: empty ids -> Validation; missing student/offer -> NotFound;
-  closed offer, deadline <= now, duplicate active candidacy for student+offer, or 5 active
-  candidacies -> Conflict (409). These are real business conflicts and are allowed.
-- Query (Get student candidacies): read-only; 404 if the student does not exist; items contain
-  candidacy id, offer id, offer title, company name, application date and status; ordered by
-  `ApplicationDate` descending, then `Id`.
+- Apply is Student-only. The request keeps the existing positional order `StudentId`, `OfferId`. The client may omit nullable `studentId` or send the authenticated Student ID. The existing Student guard supplies the command ID from the principal. A different ID or role yields 403, and anonymous access yields 401.
+- Apply delegates creation to `IAtomicCandidacySubmission`. Missing student or offer yields 404. Closed or expired offer, duplicate active application or five active candidacies yields 409. Success returns 201 and `Location: /api/v1/candidacies/{id}`.
+- Student list and summary check ownership through the existing Student guard. The list sorts by `ApplicationDate` descending and then `Id`. Preserve the existing response fields and 404 for a missing student.
 - `Features/Shared` already exists: reuse it, never regenerate it.
 
 
 
-## 12. Sprint 3 — InternshipCandidacy status transitions and decision slices (Person 4)
+## 12. InternshipCandidacy status transitions and decision slices
 
 ### 12.1 Domain: `Domain/InternshipCandidacies/InternshipCandidacy.cs`
 
@@ -319,7 +198,7 @@ The `InternshipCandidacy` constructor must reject any `InternshipCandidacyStatus
 is not defined in the enum by using `Enum.IsDefined` and throwing
 `ArgumentOutOfRangeException` with `nameof(status)` as the parameter name.
 
-Add:
+Existing members:
 - `public bool IsActive => IsActiveStatus(Status);` (expression-bodied, no setter, so EF does not map it)
 - `public static bool IsActiveStatus(InternshipCandidacyStatus status)`: true only for
   `Submitted`, `Shortlisted`, `Accepted`, `Waitlisted`. This is the single definition of "active".
@@ -355,7 +234,9 @@ public static bool IsActiveStatus(InternshipCandidacyStatus status) =>
 public bool Shortlist()
 {
     if (Status != InternshipCandidacyStatus.Submitted)
+    {
         return false;
+    }
 
     Status = InternshipCandidacyStatus.Shortlisted;
     return true;
@@ -364,38 +245,16 @@ public bool Shortlist()
 
 ### 12.2 Slice `DecideInternshipCandidacy` (Command)
 
-- Folder `Features/InternshipCandidacies/DecideInternshipCandidacy/`.
-- Route: `POST /candidacies/{id:guid}/decision` (relative to the shared group). Id comes from the route.
-- `DecideInternshipCandidacyRequest(string? Action)`; `DecideInternshipCandidacyCommand(Guid CandidacyId, string? Action)`.
-- `CandidacyDecision` enum in the slice folder: `Shortlist`, `Accept`, `Reject`.
-- Handler order:
-  1. Parse `Action` by exact name match only: it is valid only if it equals one of
-     `Enum.GetNames<CandidacyDecision>()` ignoring case (`StringComparison.OrdinalIgnoreCase`).
-     Do NOT use `Enum.TryParse` alone: it accepts numeric strings ("1") and comma lists
-     ("Shortlist,Accept"). Null, empty, whitespace, numeric, comma-separated or unknown
-     values -> `Validation("Action '{action}' is not valid. Allowed values: Shortlist, Accept, Reject.")`.
-  2. `candidacies.GetById(id)` is null -> `NotFound("Candidacy {id} not found.")`.
-  3. For `Accept` only: load the offer with `offers.GetById(candidacy.OfferId)`; null -> `NotFound`.
-     `hasAvailableSlot = candidacies.CountAcceptedForOffer(offer.Id) < offer.MaximumAvailableSlots`.
-  4. Call the Domain method. `false` -> `Conflict("Candidacy {id} cannot be {verb} from status {status}.")`
-     where {verb} is `shortlisted`, `accepted` or `rejected`, and do NOT call `Update`.
-  5. `candidacies.Update(candidacy)`; `false` -> `NotFound`.
-  6. `Success(new DecideInternshipCandidacyResponse(candidacy.Id, candidacy.Status))`.
-- A closed offer does not block decisions (existing candidacies keep moving through evaluation).
-- Endpoint: success -> `200 OK` with the response body; failures via `ToFailure()`.
-- Sequential capacity check in Sprint 3; superseded in Sprint 4 by Section 13 (atomic decision).
-- The decision is always a human HTTP request; never call any AI service.
+- Route `POST /candidacies/{id:guid}/decision`. Use the route ID and the request's string `Action`. Pass the authenticated principal through the command.
+- Resolve a valid Recruiter through the existing guard. Check offer ownership before invoking `IAtomicCandidacyDecision`.
+- Accept only matching action names `Shortlist`, `Accept` or `Reject`, case-insensitively. Numeric strings, comma lists and invalid names yield 400.
+- Preserve the existing 200 response and typed failure mappings. Closed offers retain their existing decision behavior. Decisions are human requests.
 
 ### 12.3 Slice `GetOfferCandidacies` (Query)
 
-- Folder `Features/InternshipCandidacies/GetOfferCandidacies/`.
-- Route: `GET /offers/{offerId:guid}/candidacies`. `GetOfferCandidaciesQuery(Guid OfferId)`.
-- Offer missing -> `NotFound("Offer {offerId} not found.")`.
-- Items: `GetOfferCandidaciesResponse(Guid Id, Guid StudentId, string StudentFullName, DateTime ApplicationDate, InternshipCandidacyStatus Status)`.
-  Read the student name through `IStudentRepository` (verify the real property name on `Student`).
-  Follow the same broken-reference convention as `GetStudentCandidaciesHandler`.
-- Ordered by `ApplicationDate` descending, then `Id` (in the handler, do not rely on the repository order).
-- Read-only: never call `Add` or `Update`. Success -> `200 OK` (empty list when there are no candidacies).
+- Route `GET /offers/{offerId:guid}/candidacies`. In Sprint 7, verify Recruiter ownership before returning rows.
+- Project `id,studentId,studentFullName,applicationDate,status` with a read-only query that joins the needed data. Preserve 404 for a missing offer and 200 with an empty array when there are no rows.
+- Sort `ApplicationDate` descending and then `Id`. Apply the agreed optional status filter and pagination before materializing the page. Count the filtered result before pagination.
 
 ### 12.4 Registration
 
@@ -405,9 +264,10 @@ Do not edit `Program.cs`, `CandidacyApplicationModule` or other people's slices.
 
 ## 13. Atomic persistence contracts (Sprint 4)
 
-For slices that consume an atomic contract, this section overrides rule 5 (the handler
-depends on the contract instead of repositories) and the `Handle` naming of §3 (the
-handler becomes `HandleAsync`, because the contract is asynchronous).
+Reuse `IAtomicCandidacySubmission`, `IAtomicCandidacyDecision` and
+`IAtomicCandidacyWithdrawal` for Apply, Decide and Withdraw. Their implementations
+own the transaction, concurrency checks and retry policy. Keep authorization
+and outcome mapping in the slice.
 
 ### 13.1 When to use
 
@@ -415,8 +275,8 @@ A use case whose business rule depends on several rows that concurrent requests 
 (for example: one active candidacy per student and offer, at most five active candidacies,
 accepted candidacies not exceeding the offer's slots) must not check and write through
 separate repository calls. The handler delegates the whole decision to an **atomic
-persistence contract**. This skill generates the contract and the consuming slice; the
-efcore-sqlite-repositories skill generates the implementation and its DI registration.
+persistence contract**. Only create a new contract for a requested operation without an existing one. The
+efcore-sqlite-repositories skill covers its implementation and DI registration.
 
 Existing reference: `Features/InternshipCandidacies/AtomicSubmission/` (Apply).
 
@@ -430,20 +290,18 @@ Existing reference: `Features/InternshipCandidacies/AtomicSubmission/` (Apply).
       payload, `Success(...)` (null-guarded) and `Failure(status)` (rejects undefined values and
       the success value). Same shape as `AtomicCandidacySubmissionResult`.
 - **Domain method** on the shared aggregate when the rule depends on its state (§13.4).
-- **Handler**: `HandleAsync(command, cancellationToken)`; depends only on the contract;
-  validates input before calling it; maps every status to exactly one `Result` category
+- **Handler**: `HandleAsync(command, cancellationToken)` uses the atomic contract for the operation. Verify authorization and inputs before calling it, then map every status to exactly one `Result` category
   (§5) through a `private static readonly IReadOnlyDictionary<TStatus, Func<..., Result<T>>>`
   lookup table (one entry per status). Do not use `switch` statements or `switch`
   expressions for this mapping, and do not add a fallback arm: a missing key is a programming
   error and surfaces as `KeyNotFoundException`. Small fixed text mappings (e.g. action verbs)
-  use the same lookup-table pattern. The handler never counts, retries, or calls repositories.
+  use the same lookup-table pattern. Keep transactional counting and retry inside the service. Repository reads for authorization do not replace the transaction's checks.
 - **Endpoint**: async lambda that binds `CancellationToken` and keeps the existing route,
   request, response and HTTP mapping.
 - **Module**: registers the handler only. The contract implementation is registered in
   `PersistenceExtensions` by the efcore skill, never in a feature module.
 
-After this skill runs, `dotnet build` must succeed even though the contract has no
-implementation yet.
+Build with the actual registrations and existing implementations before completing the slice.
 
 ### 13.3 Example of expected output (lookup table only)
 
@@ -470,15 +328,14 @@ and never add persisted properties for this purpose.
 
 ### 13.5 Sprint 4 instance: `DecideInternshipCandidacy`
 
-Fixes the REVIEW.md Major finding at `DecideInternshipCandidacyHandler.cs:38` (US5 AC3, BR-09,
-BR-10). It supersedes §12.2 steps 3–5.
+The existing atomic decision service enforces US5 AC3, BR-09 and BR-10. §12.2 covers the authorization and action parsing that precede it.
 
 | Item | Value |
 |---|---|
 | Contract | `Features/InternshipCandidacies/AtomicDecision/IAtomicCandidacyDecision.cs`: `DecideAsync(Guid candidacyId, CandidacyDecision decision, CancellationToken cancellationToken = default)` |
 | Result | `AtomicCandidacyDecisionResult`, statuses `Decided`, `CandidacyNotFound`, `OfferNotFound`, `InvalidTransition`, `ConcurrencyConflict`; payload `InternshipCandidacy? Candidacy` |
 | Domain | `Offer.RegisterAcceptedSlot()`: increments `Version` by 1; no checks of `IsClosed` or `Deadline` (BR-11) |
-| Handler | `DecideInternshipCandidacyHandler(IAtomicCandidacyDecision decisions)`; keeps the action parsing of §12.2 step 1 |
+| Handler | `DecideInternshipCandidacyHandler` uses the atomic contract, the Recruiter guard and the reads needed to check ownership (§12.2) |
 
 | Status | Result | Message |
 |---|---|---|
@@ -496,7 +353,7 @@ Unchanged: route, `DecideInternshipCandidacyRequest`, `DecideInternshipCandidacy
 ### 13.6 Self-check
 
 - [ ] Contract and result follow the shape of §13.2 and mirror `AtomicSubmission`.
-- [ ] The handler depends only on the contract and maps every status exactly once.
+- [ ] The handler checks authorization and delegates transactional decisions to the atomic contract. Every status is mapped exactly once.
 - [ ] Invalid input is rejected before the contract is called.
 - [ ] Domain changes only add a method that increments `Version`.
 - [ ] Routes, requests, commands and responses are unchanged.

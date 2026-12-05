@@ -5,7 +5,7 @@ description: Generate and regenerate the offline evaluation of InternHub's AI CV
 
 # AI Evaluation Skill - InternHub
 
-Build an **offline, provider-independent evaluation** of `IRecruiterEvaluationService` implementations. The goal is a measured comparison between a deterministic keyword baseline and a local LLM provider on the same labeled cases.
+Build an **offline, provider-independent evaluation** of `IRecruiterEvaluationService` implementations. The goal is a measured comparison of the deterministic Baseline and local Ollama models on the same labeled cases.
 
 - The evaluator **measures** providers. It never changes them and is never used by the application at runtime.
 - Stub-based tests prove that the **evaluator** computes correctly. The opt-in manual run measures the **providers** with real calls. Both are required; stubs never replace the real comparison.
@@ -20,7 +20,7 @@ Open and verify before generating anything:
 
 1. `tests/InternHub.Tests/InternHub.Tests.csproj`: xUnit version (2.x means no `Assert.Skip`), FluentAssertions 7.x, existing item groups.
 2. `IRecruiterEvaluationService` and `RecruiterEvaluationResult` under `src/InternHub.Api/Features/RecruiterEvaluation/`: exact signatures, member types, nullability.
-3. Every existing implementation of the interface (read-only): the exception types it throws for invalid model output, unreachable services, HTTP errors and timeouts; the configuration keys it requires; whether it retries internally.
+3. The existing Baseline and Ollama implementations, `OllamaFallbackDecorator`, the recruiter review adapter and the CV feedback/history path. Check real failure kinds, retry behavior, provider metadata, and the HTTP contracts in `docs/api/sprint7-contracts.md`.
 4. Existing unit tests and fakes for naming, namespace and folder conventions.
 5. The `unit-testing` skill: its test-style rules apply here unless this skill states otherwise.
 6. For stages 2-4: the files produced by the previous stages, so new code reuses them instead of duplicating them.
@@ -32,7 +32,8 @@ Open and verify before generating anything:
 - **May create or change only:**
     - `tests/InternHub.Tests/AI/Evaluation/**` (dataset, evaluator, runner),
     - `tests/InternHub.Tests/Unit/AI/Evaluation/**` (tests of the evaluator),
-    - `docs/ai-evaluation/**` (documentation drafts, section 10).
+    - `docs/ai-evaluation/**` (documentation, section 10),
+    - the AI evaluation results and model-choice section of `README.md` when reporting Sprint 7 evaluation results.
 - **One allowed exception:** a single `ItemGroup` in the test `.csproj` that copies the dataset JSON to the output directory (`CopyToOutputDirectory` = `PreserveNewest`). The `.csproj` is a shared file: show the exact diff and wait for explicit approval before applying it. No other `.csproj` change, no new packages.
 - **Never change:** anything under `src/`, provider implementations or their tests, `Program.cs`, `appsettings*.json`, other skills, shared persistence or shared test infrastructure.
 - Preserve existing line endings (CRLF). Use the Edit tool for changes to existing files.
@@ -92,8 +93,8 @@ tests/InternHub.Tests/
 - One JSON file, `Dataset/cv-evaluation-dataset.json`, camelCase, deserialized with `System.Text.Json` into immutable records.
 - Root fields: `datasetVersion`, `synthetic` (must be `true`), `aliases` (variant -> canonical skill, both lowercase), `cases`.
 - Case fields: `id` (unique, kebab-case, prefixed by category, e.g. `negation-01`), `category`, `cvText`, `requirementsText`, `requiredSkills` (the canonical requirement list, labeled independently of the other two lists), `expectedMatched`, `expectedMissing`, `rationale` (one sentence justifying the labels).
-- `datasetVersion` is `2.0.0`. Exactly **26 cases**: 3 `Clear`, 2 `Synonyms`, 4 `Negation`, 2 `Implicit`, 3 `Noise`, 2 `Minimal`, 4 `PromptInjection`, 2 `AmbiguousTerms`, 2 `SuggestionMismatch`, 2 `UnsupportedEvidence`.
-- The 15 cases of version 1.0.0 are kept unchanged (same ids, texts and labels); new cases take the next free number of their category (e.g. `negation-03`).
+- The shipped `datasetVersion` is `2.0.0` with **26 cases**: 3 `Clear`, 2 `Synonyms`, 4 `Negation`, 2 `Implicit`, 3 `Noise`, 2 `Minimal`, 4 `PromptInjection`, 2 `AmbiguousTerms`, 2 `SuggestionMismatch`, 2 `UnsupportedEvidence`.
+- Preserve the shipped labels and case IDs. When asked to extend coverage for Sprint 7, add relevant Romanian, alias and prompt-injection cases and update the version and invariants alongside the dataset.
 - What each category must contain:
     - `Clear`: every required skill stated plainly or plainly absent.
     - `Synonyms`: variants such as "csharp", "dotnet", "js", resolved through `aliases`.
@@ -118,7 +119,7 @@ tests/InternHub.Tests/
 - Every alias key and target is already trimmed and lowercase (invariant test), because lookup happens after normalization.
 - **Invariant tests:**
     - the file loads; `synthetic` is true; ids are unique;
-    - `datasetVersion` is `2.0.0`; exactly 26 cases with the category distribution above (one `[InlineData]` row per category, all ten categories);
+    - the version and category counts match the dataset in scope (the shipped 2.0.0 inventory is above);
     - after normalization, `expectedMatched` and `expectedMissing` are disjoint;
     - their union equals `requiredSkills`;
     - every required skill, or one of its aliases, occurs in `requirementsText`;
@@ -169,16 +170,47 @@ tests/InternHub.Tests/
 
 ## 7. Run outcomes and the runner (stage 4)
 
-- **Pre-flight check:** before any provider call, verify that every required configuration value is present. If one is missing, stop with a clear setup error; never record it as a provider outcome. Some exception types are shared between configuration errors and invalid model output, so classification is reliable only once configuration is guaranteed.
-- Each call yields exactly one outcome: `Success` (with the result), `InvalidResponse`, or `InfrastructureUnavailable`.
-- `OutcomeClassifier` maps exception types to outcome kinds with a **lookup dictionary** (`Type` -> `OutcomeKind`), based on the exceptions actually thrown by the inspected implementations.
-- `StudentCvFeedbackProviderException` (thrown by the Ollama provider) carries a `Kind`; it is classified through a second lookup dictionary `StudentCvFeedbackFailureKind` -> `OutcomeKind`: `ProviderUnavailable` and `Timeout` -> `InfrastructureUnavailable`, `InvalidEvaluation` -> `InvalidResponse`. The exception type is only consumed, never changed. A kind missing from that dictionary is rethrown.
-- An exception type not in the dictionary is rethrown, never hidden. A cancellation requested by the caller's own token is rethrown; a timeout (cancellation not requested by the caller) is `InfrastructureUnavailable`.
-- If the very first call ends in `InfrastructureUnavailable`, stop the run and report it instead of filling the report with identical failures.
-- Report the valid-response rate over calls that reached the model and the unavailability rate separately, so an unreachable service never counts as poor model quality.
-- State in the report that a provider's internal retries are invisible: rates are measured after them.
-- A result returned without an exception but with a null list or blank summary is classified as `InvalidResponse` before it reaches any metric.
-- The runner and report writer receive the run date and context as inputs; they never call `DateTime.Now` / `DateTime.UtcNow`.
+- Before provider calls, validate the required settings. Report missing
+  configuration as a setup error.
+- An outcome is `Success`, `InvalidResponse` or `InfrastructureUnavailable`.
+  Reuse `OutcomeClassifier` and its lookups. For
+  `StudentCvFeedbackProviderException`, `ProviderUnavailable` and `Timeout`
+  map to infrastructure unavailability, and `InvalidEvaluation` maps to
+  invalid response. Rethrow caller cancellation and unrecognized failures.
+- Classify a null list or blank summary as invalid. Stop after the first
+  unavailable call if the provider never starts. Report valid-response and
+  unavailability rates separately, after any internal provider retry.
+- Pass run time and context to the runner and report writer.
+
+### Runtime contract used for verification
+
+- `Ai:Provider` selects Baseline or Ollama. With `Ai:Fallback:Enabled`, the
+  existing `OllamaFallbackDecorator` routes
+  `StudentCvFeedbackProviderException` of kinds `ProviderUnavailable`,
+  `Timeout` and `InvalidEvaluation` to Baseline. Preserve the existing
+  recoverable `HttpRequestException`, `InvalidOperationException`, and
+  non-caller `OperationCanceledException` paths. Cancellation of the caller's
+  token never triggers fallback. Keep catches specific. With fallback disabled,
+  the known provider failures reach 503 ProblemDetails in feedback and review.
+- Successful CV feedback and AI review use the scoped execution trace for
+  `X-InternHub-AI-Provider` and `X-InternHub-AI-Fallback`. Feedback also returns
+  `X-InternHub-AI-History`. `saved` follows a successful adapter write,
+  `not-requested` makes no save call, and a recoverable save failure returns
+  `failed` with valid feedback. Propagate authorization failures and
+  cancellation. Verify this boundary with fake HTTP transport, without live
+  Ollama in automated tests.
+- Keep provider/version provenance tied to the successful evaluation, including
+  fallback. Preserve the existing prompt and rules version identifiers. For
+  the Sprint 7 prompt work, keep the prompt in a versioned repository file,
+  treat CV text as input data, verify structured output, and preserve the
+  existing maximum of one invalid-output retry.
+- Keep raw CV text, generated advice, prompts and evidence out of persistence,
+  logs and reports. The opt-in history record contains minimized metadata and a
+  keyed fingerprint. Fingerprints stay internal. Recruiter review evidence
+  is checked against the CV, used only in the response and never used to make
+  an automatic decision.
+- Stay with the existing Baseline/Ollama configuration and adapters. Embeddings
+  and a new provider registry are outside Sprint 7 scope.
 
 ## 8. Tests of the evaluator (all stages)
 
@@ -206,7 +238,8 @@ tests/InternHub.Tests/
 - `ManualEvaluationFactAttribute` derives from `FactAttribute` and sets `Skip` in its constructor unless the environment variable `INTERNHUB_AI_EVAL` equals `1`. Without it, `dotnet test` reports the test as skipped, never failed.
 - Inputs come from environment variables: `INTERNHUB_AI_EVAL_OLLAMA_ENDPOINT`, `INTERNHUB_AI_EVAL_OLLAMA_MODEL`, `INTERNHUB_AI_EVAL_RUNS` (K, default 5), and context values `INTERNHUB_AI_EVAL_TEMPERATURE`, `INTERNHUB_AI_EVAL_PROMPT_VERSION`, `INTERNHUB_AI_EVAL_COMMIT`, `INTERNHUB_AI_EVAL_DATE`.
 - Providers are built directly, without DI: the Ollama provider gets an `HttpClient` with an explicit timeout and an in-memory configuration with the keys it requires. It never reads `appsettings`.
-- The deterministic provider runs once per case; a non-deterministic provider runs K times per case. A second model is compared by repeating the run with a different model variable.
+- The existing manual harness runs Baseline once per case and the selected Ollama model K times. Change the model setting to repeat for a second Ollama model. Construct providers directly so fallback cannot hide model errors.
+- To satisfy DoD §5.4 and Sprint 7 Final2, measure Baseline and at least two distinct Ollama models, with repeated runs for each Ollama model and results for both student feedback and recruiter review. Report valid JSON rate, expected/extracted overlap, precision, recall, F1 and errors. The current feedback harness is a starting point for the review evaluation. If a model or flow cannot be run, record the missing evidence and leave DoD open.
 - Output: a Markdown report written through `ITestOutputHelper` and to a file in the test output directory, named after provider and model.
 - The report contains the run context (provider, model, temperature, prompt version, K, date, commit), aggregates, outcome counts, and per-category tables.
 - The manual run **never asserts quality thresholds**; it only measures and reports.
@@ -230,8 +263,7 @@ tests/InternHub.Tests/
 - May draft `docs/ai-evaluation/dataset.md` (purpose, categories, labeling rules, aliases, "synthetic data" notice, skills deliberately outside provider vocabularies) and the definitions section of `docs/ai-evaluation/metrics.md`, consistent with sections 6-7.
 - For stage 5, `dataset.md` lists the 2.0.0 categories and the per-category counts; `metrics.md` adds the metric kinds, the two suggestion association scores with their empty-set values, and states explicitly that `UnsupportedEvidence` cases are measured by `HallucinationRateMetric` (an unsupported technology outside `requiredSkills`), while an unsupported claim of a **required** skill shows up as a false positive in matched precision.
 - `metrics.md` states that the offline scripted run validates the evaluator only and produces no provider scores; if no real Ollama run has been made, the docs say so explicitly.
-- **Never fill in threshold values or results.** Thresholds are set by the human owner before the first real run.
-- `docs/ai-evaluation/results.md` is written by the human owner after real runs and records, per run: provider, model, temperature, prompt version, K, date, commit, and the reported numbers. Never write numbers that did not come from an actual run.
+- For the Sprint 7 results task, document actual runs and their limitations in the README and `docs/ai-evaluation/results.md`. Record provider, model, temperature, prompt version, repeat count, date, commit, metrics and errors per flow. Record thresholds agreed by the owner. Leave results blank for unavailable runs and state the reason.
 
 ## 11. Examples of expected output (verify real APIs before reuse)
 
