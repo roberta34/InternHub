@@ -9,6 +9,7 @@ using InternHub.Api.Infrastructure.AI.Fallback;
 using InternHub.Api.Infrastructure.AI.History;
 using InternHub.Api.Infrastructure.Persistence;
 using InternHub.Tests.Integration.Infrastructure;
+using InternHub.Tests.Shared.Fakes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -55,6 +56,7 @@ public sealed class AiHistoryHttpPrivacyIntegrationTests
 
         // Assert
         feedbackResponse.StatusCode.Should().Be(HttpStatusCode.OK);
+        feedbackResponse.Headers.GetValues("X-InternHub-AI-History").Should().Equal("saved");
         historyResponse.StatusCode.Should().Be(HttpStatusCode.OK);
         history.Should().ContainSingle();
         history![0].Provider.Should().Be("Baseline");
@@ -73,6 +75,39 @@ public sealed class AiHistoryHttpPrivacyIntegrationTests
         persistedValues.Should().NotContain(SyntheticHmacKey);
         (await db.AiEvaluationHistories.AsNoTracking().SingleAsync())
             .StudentId.Should().Be(studentId);
+    }
+
+    [Fact]
+    public async Task Given_HistoryWriteFails_When_StudentOptsIn_Then_ReturnsFeedbackWithFailedHeader()
+    {
+        // Arrange
+        using var factory = CreateFactory(new EvaluationSpy(), studentId: Guid.NewGuid());
+        using var client = factory.CreateClient();
+        var offer = await SeedOffer(factory);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<InternHubDbContext>();
+            await db.Database.ExecuteSqlRawAsync(
+                """
+                CREATE TRIGGER RejectHistoryInsert BEFORE INSERT ON AiEvaluationHistories
+                BEGIN SELECT RAISE(ABORT, 'Synthetic history write failure'); END;
+                """);
+        }
+
+        // Act
+        using var response = await client.PostAsJsonAsync(
+            $"/api/v1/offers/{offer.Id}/cv-feedback",
+            new { cvText = SyntheticCv, saveToHistory = true });
+        var body = await response.Content.ReadFromJsonAsync<CvFeedbackResponse>();
+
+        // Assert
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+        response.Headers.GetValues("X-InternHub-AI-History").Should().Equal("failed");
+        body!.MatchedSkills.Should().Equal("SyntheticSkillA");
+        body.Summary.Should().Be(SyntheticSummary);
+        using var verification = factory.Services.CreateScope();
+        var verificationDb = verification.ServiceProvider.GetRequiredService<InternHubDbContext>();
+        (await verificationDb.AiEvaluationHistories.AsNoTracking().CountAsync()).Should().Be(0);
     }
 
     [Fact]
@@ -123,6 +158,7 @@ public sealed class AiHistoryHttpPrivacyIntegrationTests
 
         // Assert
         response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+        response.Headers.Contains("X-InternHub-AI-History").Should().BeFalse();
         evaluator.Calls.Should().Be(0);
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<InternHubDbContext>();
@@ -274,6 +310,7 @@ public sealed class AiHistoryHttpPrivacyIntegrationTests
         bool authenticated = true,
         string? sqliteConnectionString = null) =>
         new(
+            timeProvider: new FixedTimeProvider(OfferDeadline.AddDays(-1)),
             configureTestServices: services =>
             {
                 services.RemoveAll<IRecruiterEvaluationService>();

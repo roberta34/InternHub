@@ -1,10 +1,13 @@
+using System.Data.Common;
 using System.Security.Claims;
 using InternHub.Api.Domain.Offers;
 using InternHub.Api.Features.InternshipCandidacies.StudentAccess;
 using InternHub.Api.Features.RecruiterEvaluation;
 using InternHub.Api.Features.Shared;
 using InternHub.Api.Features.StudentCvFeedback;
+using InternHub.Api.Infrastructure.AI.Fallback;
 using InternHub.Api.Infrastructure.AI.History;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace InternHub.Api.Features.Offers.CvFeedback;
@@ -14,9 +17,12 @@ public sealed class CvFeedbackHandler(
     IRecruiterEvaluationService evaluator,
     IStudentAccessGuard studentAccessGuard,
     IAiEvaluationHistorySaveAdapter historySaveAdapter,
-    ILogger<CvFeedbackHandler> logger) : ICvFeedbackHandler
+    ILogger<CvFeedbackHandler> logger,
+    AiExecutionTrace? executionTrace = null) : ICvFeedbackHandler
 {
     public const int MaximumCvLength = 20_000;
+
+    private readonly AiExecutionTrace _executionTrace = executionTrace ?? new();
 
     public async Task<Result<CvFeedbackResponse>> HandleAsync(
         CvFeedbackCommand command,
@@ -24,6 +30,7 @@ public sealed class CvFeedbackHandler(
         CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        _executionTrace.HistoryOutcome = AiEvaluationHistorySaveOutcome.NotRequested;
 
         if (string.IsNullOrWhiteSpace(command.CvText))
         {
@@ -72,7 +79,6 @@ public sealed class CvFeedbackHandler(
                 offer.Requirements,
                 cancellationToken);
         }
-        
         catch (StudentCvFeedbackProviderException exception)
             when (exception.Kind is
                 StudentCvFeedbackFailureKind.ProviderUnavailable
@@ -84,43 +90,32 @@ public sealed class CvFeedbackHandler(
 
         if (command.SaveToHistory)
         {
-            try
+            var saveResult = await SaveHistoryAsync(
+                user, command.OfferId, command.CvText, evaluation, cancellationToken);
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (saveResult.Status == ResultStatus.Unauthorized)
             {
-                var saveResult = await historySaveAdapter.SaveAsync(
-                    user,
-                    hasOptedIn: true,
-                    command.OfferId,
-                    command.CvText,
-                    evaluation,
-                    cancellationToken);
-
-                if (saveResult.Status == ResultStatus.Unauthorized)
-                {
-                    return Result<CvFeedbackResponse>.Unauthorized(
-                        saveResult.Error ?? "Authentication is required.");
-                }
-
-                if (saveResult.Status == ResultStatus.Forbidden)
-                {
-                    return Result<CvFeedbackResponse>.Forbidden(
-                        saveResult.Error ?? "An authenticated student identity is required.");
-                }
-
-                if (saveResult.Status != ResultStatus.Success ||
-                    saveResult.Value != AiEvaluationHistorySaveOutcome.Saved)
-                {
-                    logger.LogWarning(
-                        "AI evaluation history save was unsuccessful or unavailable; returning CV feedback without history.");
-                }
+                return Result<CvFeedbackResponse>.Unauthorized(
+                    saveResult.Error ?? "Authentication is required.");
             }
-            catch (OperationCanceledException)
+
+            if (saveResult.Status == ResultStatus.Forbidden)
             {
-                throw;
+                return Result<CvFeedbackResponse>.Forbidden(
+                    saveResult.Error ?? "An authenticated student identity is required.");
             }
-            catch (Exception)
+
+            if (saveResult.Status == ResultStatus.Success &&
+                saveResult.Value == AiEvaluationHistorySaveOutcome.Saved)
             {
+                _executionTrace.HistoryOutcome = AiEvaluationHistorySaveOutcome.Saved;
+            }
+            else
+            {
+                _executionTrace.HistoryOutcome = AiEvaluationHistorySaveOutcome.Unavailable;
                 logger.LogWarning(
-                    "AI evaluation history could not be saved; returning CV feedback without history.");
+                    "AI evaluation history save was unsuccessful or unavailable; returning CV feedback without history.");
             }
         }
 
@@ -131,6 +126,35 @@ public sealed class CvFeedbackHandler(
                 evaluation.Suggestions,
                 evaluation.Summary));
     }
+
+    private async Task<Result<AiEvaluationHistorySaveOutcome>> SaveHistoryAsync(
+        ClaimsPrincipal? user,
+        Guid offerId,
+        string cvText,
+        RecruiterEvaluationResult evaluation,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await historySaveAdapter.SaveAsync(
+                user, hasOptedIn: true, offerId, cvText, evaluation, cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            return HistoryUnavailable();
+        }
+        catch (DbException)
+        {
+            return HistoryUnavailable();
+        }
+        catch (InvalidOperationException)
+        {
+            return HistoryUnavailable();
+        }
+    }
+
+    private static Result<AiEvaluationHistorySaveOutcome> HistoryUnavailable() =>
+        Result<AiEvaluationHistorySaveOutcome>.Success(AiEvaluationHistorySaveOutcome.Unavailable);
 
     private static Result<CvFeedbackResponse> ProviderUnavailable() =>
         Result<CvFeedbackResponse>.ServiceUnavailable(
