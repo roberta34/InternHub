@@ -48,4 +48,14 @@ internal sealed class FakeStudentRepository : IStudentRepository
     public void Add(Student student) => _students.Add(student.Id, student);
 
     public void Remove(Student student) => _students.Remove(student.Id);
+
+    public Task<bool> EmailExistsAsync(
+        string email,
+        Guid? excludedStudentId,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        return Task.FromResult(_students.Values.Any(student =>
+            student.Email == normalizedEmail && student.Id != excludedStudentId));
+    }
 }

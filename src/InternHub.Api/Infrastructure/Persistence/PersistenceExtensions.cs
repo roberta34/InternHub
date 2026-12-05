@@ -127,6 +127,7 @@ public static class PersistenceExtensions
         services.AddScoped<IAtomicCandidacyWithdrawal, EfCoreAtomicCandidacyWithdrawal>();
         services.AddScoped<INotificationOutboxReader, EfCoreNotificationOutboxReader>();
         services.AddScoped<IRecruiterCompanyAccessLookup, UnconfiguredRecruiterCompanyAccessLookup>();
+        services.AddScoped<ISupportSessionLookup, EfCoreSupportSessionLookup>();
         services.AddScoped<IAiEvaluationHistoryRepository>(serviceProvider =>
             new EfCoreAiEvaluationHistoryRepository(
                 serviceProvider.GetRequiredService<InternHubDbContext>(),

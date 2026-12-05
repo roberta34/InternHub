@@ -98,4 +98,23 @@ public sealed class EfCoreStudentRepository(InternHubDbContext db) : IStudentRep
         ArgumentNullException.ThrowIfNull(student);
         db.Students.Remove(student);
     }
+
+    public Task<bool> EmailExistsAsync(
+        string email,
+        Guid? excludedStudentId,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(email);
+
+        // Student stores emails trimmed and lower-cased, so the lookup normalizes the same way.
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+
+        return excludedStudentId is Guid excludedId
+            ? db.Students.AnyAsync(
+                s => s.Email == normalizedEmail && s.Id != excludedId,
+                cancellationToken)
+            : db.Students.AnyAsync(
+                s => s.Email == normalizedEmail,
+                cancellationToken);
+    }
 }

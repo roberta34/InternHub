@@ -78,4 +78,19 @@ public sealed class EfCoreInternshipCandidacyRepository(InternHubDbContext db) :
            ArgumentNullException.ThrowIfNull(candidacy);
            db.InternshipCandidacies.Add(candidacy);
        }
+
+       public Task<bool> ExistsForStudentAsync(Guid studentId, CancellationToken cancellationToken = default) =>
+           db.InternshipCandidacies
+               .AnyAsync(c => c.StudentId == studentId, cancellationToken);
+
+       public Task<bool> ExistsForOfferAsync(Guid offerId, CancellationToken cancellationToken = default) =>
+           db.InternshipCandidacies
+               .AnyAsync(c => c.OfferId == offerId, cancellationToken);
+
+       public Task<int> CountAcceptedForOfferAsync(Guid offerId, CancellationToken cancellationToken = default) =>
+           db.InternshipCandidacies
+               .CountAsync(
+                   c => c.OfferId == offerId &&
+                        c.Status == InternshipCandidacyStatus.Accepted,
+                   cancellationToken);
 }

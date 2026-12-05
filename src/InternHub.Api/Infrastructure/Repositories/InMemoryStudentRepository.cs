@@ -31,4 +31,14 @@ public sealed class InMemoryStudentRepository : IStudentRepository
     public void Add(Student student) => _store.TryAdd(student.Id, student);
 
     public void Remove(Student student) => _store.TryRemove(student.Id, out _);
+
+    public Task<bool> EmailExistsAsync(
+        string email,
+        Guid? excludedStudentId,
+        CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        return Task.FromResult(_store.Values.Any(s =>
+            s.Email == normalizedEmail && s.Id != excludedStudentId));
+    }
 }

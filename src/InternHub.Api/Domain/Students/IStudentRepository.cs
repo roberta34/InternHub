@@ -22,4 +22,9 @@ public interface IStudentRepository
     void Add(Student student);
 
     void Remove(Student student);
+
+    Task<bool> EmailExistsAsync(
+        string email,
+        Guid? excludedStudentId,
+        CancellationToken cancellationToken = default);
 }

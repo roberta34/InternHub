@@ -29,4 +29,10 @@ public interface IInternshipCandidacyRepository
     Task<InternshipCandidacy?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     void Add(InternshipCandidacy candidacy);
+
+    Task<bool> ExistsForStudentAsync(Guid studentId, CancellationToken cancellationToken = default);
+
+    Task<bool> ExistsForOfferAsync(Guid offerId, CancellationToken cancellationToken = default);
+
+    Task<int> CountAcceptedForOfferAsync(Guid offerId, CancellationToken cancellationToken = default);
 }
