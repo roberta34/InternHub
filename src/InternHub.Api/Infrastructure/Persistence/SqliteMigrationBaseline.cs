@@ -1,7 +1,10 @@
 using System.Data;
 using System.Data.Common;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Metadata;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace InternHub.Api.Infrastructure.Persistence;
 
@@ -19,178 +22,138 @@ public static class SqliteMigrationBaseline
                 "The InternHub migration baseline is currently supported only for SQLite.");
         }
 
-        var connection = db.Database.GetDbConnection();
-        var shouldClose = connection.State != ConnectionState.Open;
-
-        if (shouldClose)
-        {
-            connection.Open();
-        }
+        db.Database.OpenConnection();
 
         try
         {
-            var applicationTableCount = ExecuteScalarInt(
-                connection,
-                """
-                SELECT COUNT(*)
-                FROM sqlite_master
-                WHERE type = 'table'
-                  AND name NOT LIKE 'sqlite_%'
-                  AND name <> '__EFMigrationsHistory';
-                """);
-
-            if (applicationTableCount > 0 && !HasInitialMigration(connection, db))
+            var connection = db.Database.GetDbConnection();
+            if (!TableExists(connection, HistoryTable) && GetTableNames(connection).Length > 0)
             {
-                db.EnsureExistingSqliteSchema();
-                var matchesCurrentModel = TryValidateCurrentModelSchema(db, connection, out var currentModelErrors);
-                if (matchesCurrentModel)
+                using var transaction = db.Database.BeginTransaction();
+                if (!TableExists(connection, HistoryTable))
                 {
-                    RecordMigrations(connection, db.Database.GetMigrations().ToArray());
+                    BaselineExistingDatabase(db, connection);
                 }
-                else if (TryValidateInitialBaselineSchema(db, connection))
-                {
-                    var initialMigrationId = db.Database.GetMigrations().FirstOrDefault()
-                        ?? throw new InvalidOperationException(
-                            "No EF Core migrations are available for the SQLite database.");
-                    RecordMigrations(connection, [initialMigrationId]);
-                }
-                else
-                {
-                    throw new InvalidOperationException(
-                        "The existing SQLite database does not match the Initial migration baseline: " +
-                        string.Join("; ", currentModelErrors) +
-                        ". Back up the database, complete the documented additive repairs, and verify " +
-                        "the schema before starting the API.");
-                }
+
+                transaction.Commit();
             }
         }
         finally
         {
-            if (shouldClose)
-            {
-                connection.Close();
-            }
+            db.Database.CloseConnection();
         }
 
         db.Database.Migrate();
-        db.EnsureExistingSqliteSchema();
     }
 
-    private static bool HasInitialMigration(
-        DbConnection connection,
-        InternHubDbContext db)
+    private static void BaselineExistingDatabase(InternHubDbContext db, DbConnection connection)
     {
-        if (!TableExists(connection, HistoryTable))
-        {
-            return false;
-        }
-
-        var initialMigrationId = db.Database.GetMigrations().FirstOrDefault();
-        if (initialMigrationId is null)
-        {
-            throw new InvalidOperationException(
-                "No EF Core migrations are available for the SQLite database.");
-        }
-
-        using var command = connection.CreateCommand();
-        command.CommandText =
-            """SELECT COUNT(*) FROM "__EFMigrationsHistory" WHERE "MigrationId" = @migrationId;""";
-        AddParameter(command, "@migrationId", initialMigrationId);
-        return Convert.ToInt32(command.ExecuteScalar()) == 1;
-    }
-
-    private static readonly HashSet<string> PostInitialAdditiveTables = new(StringComparer.Ordinal)
-    {
-        "ImpersonationSessions",
-        "ImpersonationAuditRecords"
-    };
-
-    private static bool TryValidateCurrentModelSchema(
-        InternHubDbContext db,
-        DbConnection connection,
-        out List<string> errors)
-    {
-        errors = [];
-        var modelTables = db.Model.GetRelationalModel().Tables;
-        var expectedTableNames = modelTables
-            .Select(table => table.Name)
-            .ToHashSet(StringComparer.Ordinal);
-        var actualTableNames = GetTableNames(connection);
-
-        foreach (var missingTable in expectedTableNames.Except(
-                     actualTableNames,
-                     StringComparer.Ordinal))
-        {
-            errors.Add($"missing table '{missingTable}'");
-        }
-
-        foreach (var table in modelTables)
-        {
-            if (!actualTableNames.Contains(table.Name))
+        var assembly = db.GetService<IMigrationsAssembly>();
+        var initializer = db.GetService<IModelRuntimeInitializer>();
+        var migrations = assembly.Migrations
+            .OrderBy(entry => entry.Key, StringComparer.Ordinal)
+            .Select(entry =>
             {
-                continue;
-            }
-
-            ValidateColumns(table, connection, errors);
-            ValidateIndexes(table, connection, errors);
-            ValidateForeignKeys(table, connection, errors);
-        }
-
-        return errors.Count == 0;
-    }
-
-    private static bool TryValidateInitialBaselineSchema(
-        InternHubDbContext db,
-        DbConnection connection)
-    {
-        var errors = new List<string>();
-        var actualTableNames = GetTableNames(connection);
-
-        if (actualTableNames.Any(PostInitialAdditiveTables.Contains))
-        {
-            return false;
-        }
-
-        var initialModelTables = db.Model.GetRelationalModel().Tables
-            .Where(table => !PostInitialAdditiveTables.Contains(table.Name))
+                var migration = assembly.CreateMigration(entry.Value, db.Database.ProviderName!);
+                var model = initializer.Initialize(migration.TargetModel, designTime: true);
+                return (Id: entry.Key, Model: model.GetRelationalModel());
+            })
             .ToArray();
 
-        var expectedTableNames = initialModelTables
-            .Select(table => table.Name)
-            .ToHashSet(StringComparer.Ordinal);
-
-        foreach (var missingTable in expectedTableNames.Except(
-                     actualTableNames,
-                     StringComparer.Ordinal))
+        if (migrations.Length == 0)
         {
-            errors.Add($"missing table '{missingTable}'");
+            throw new InvalidOperationException("No EF Core migrations are available for the SQLite database.");
         }
 
-        foreach (var table in initialModelTables)
+        // Only a schema otherwise identical to Initial qualifies for the documented additive repairs.
+        var initial = migrations[0];
+        var actualTables = GetTableNames(connection).ToHashSet(StringComparer.Ordinal);
+        var initialErrors = CompareSchema(initial.Model, connection, actualTables);
+        if (initialErrors.Count > 0 &&
+            CompareSchema(initial.Model, connection, actualTables, allowLegacyGaps: true).Count == 0)
         {
-            if (!actualTableNames.Contains(table.Name))
+            db.EnsureExistingSqliteSchema();
+            actualTables = GetTableNames(connection).ToHashSet(StringComparer.Ordinal);
+        }
+
+        var closestMigrationId = string.Empty;
+        List<string>? closestErrors = null;
+        for (var index = migrations.Length - 1; index >= 0; index--)
+        {
+            var migration = migrations[index];
+            var errors = CompareSchema(migration.Model, connection, actualTables);
+            if (errors.Count == 0)
             {
+                var history = db.GetService<IHistoryRepository>();
+                db.Database.ExecuteSqlRaw(history.GetCreateScript());
+                foreach (var applied in migrations.Take(index + 1))
+                {
+                    db.Database.ExecuteSqlRaw(history.GetInsertScript(
+                        new HistoryRow(applied.Id, ProductInfo.GetVersion())));
+                }
+
+                return;
+            }
+
+            if (closestErrors is null || errors.Count < closestErrors.Count)
+            {
+                closestMigrationId = migration.Id;
+                closestErrors = errors;
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"The existing SQLite database does not match any migration. Closest migration: " +
+            $"{closestMigrationId}. Schema differences: {string.Join("; ", closestErrors!)}. " +
+            "Back up the database and verify the schema before starting the API.");
+    }
+
+    private static List<string> CompareSchema(
+        IRelationalModel model,
+        DbConnection connection,
+        HashSet<string> actualTables,
+        bool allowLegacyGaps = false)
+    {
+        var errors = new List<string>();
+        var tables = model.Tables.ToArray();
+        var expectedNames = tables.Select(table => table.Name).ToHashSet(StringComparer.Ordinal);
+
+        foreach (var unexpectedTable in actualTables.Except(expectedNames, StringComparer.Ordinal))
+        {
+            errors.Add($"unexpected table '{unexpectedTable}'");
+        }
+
+        foreach (var table in tables)
+        {
+            if (!actualTables.Contains(table.Name))
+            {
+                if (!allowLegacyGaps || table.Name is not ("NotificationOutboxEntries" or "AiEvaluationHistories"))
+                {
+                    errors.Add($"missing table '{table.Name}'");
+                }
+
                 continue;
             }
 
-            ValidateColumns(table, connection, errors);
+            ValidateColumns(table, connection, errors, allowLegacyGaps);
             ValidateIndexes(table, connection, errors);
             ValidateForeignKeys(table, connection, errors);
         }
 
-        return errors.Count == 0;
+        return errors;
     }
 
     private static void ValidateColumns(
         ITable table,
         DbConnection connection,
-        ICollection<string> errors)
+        ICollection<string> errors,
+        bool allowLegacyGaps)
     {
         var actualColumns = new Dictionary<string, (string Type, bool NotNull, int PrimaryKey)>(
             StringComparer.Ordinal);
         using (var command = connection.CreateCommand())
         {
-            command.CommandText = $"PRAGMA table_info({QuoteIdentifier(table.Name)});";
+            command.CommandText = $"PRAGMA table_xinfo({QuoteIdentifier(table.Name)});";
             using var reader = command.ExecuteReader();
             while (reader.Read())
             {
@@ -214,7 +177,10 @@ public static class SqliteMigrationBaseline
         {
             if (!actualColumns.TryGetValue(column.Name, out var actual))
             {
-                errors.Add($"missing column '{table.Name}.{column.Name}'");
+                if (!allowLegacyGaps || table.Name != "Offers" || column.Name != "RecruiterId")
+                {
+                    errors.Add($"missing column '{table.Name}.{column.Name}'");
+                }
                 continue;
             }
 
@@ -248,6 +214,7 @@ public static class SqliteMigrationBaseline
         DbConnection connection,
         ICollection<string> errors)
     {
+        var uniqueConstraintIndexes = new List<string>();
         var actualIndexes = new Dictionary<string, (bool Unique, bool Partial)>(
             StringComparer.Ordinal);
 
@@ -258,11 +225,28 @@ public static class SqliteMigrationBaseline
             while (reader.Read())
             {
                 var name = reader.GetString(1);
-                if (!name.StartsWith("sqlite_autoindex_", StringComparison.Ordinal))
+                var origin = reader.GetString(3);
+                if (origin == "u")
+                {
+                    uniqueConstraintIndexes.Add(name);
+                }
+                else if (origin != "pk")
                 {
                     actualIndexes[name] = (reader.GetInt32(2) != 0, reader.GetInt32(4) != 0);
                 }
             }
+        }
+
+        var expectedUniqueKeys = table.UniqueConstraints
+            .Where(key => key != table.PrimaryKey)
+            .Select(key => string.Join("|", key.Columns.Select(column => column.Name)))
+            .Order(StringComparer.Ordinal);
+        var actualUniqueKeys = uniqueConstraintIndexes
+            .Select(name => string.Join("|", GetIndexColumns(connection, name).Select(column => column.Name)))
+            .Order(StringComparer.Ordinal);
+        if (!expectedUniqueKeys.SequenceEqual(actualUniqueKeys, StringComparer.Ordinal))
+        {
+            errors.Add($"unique keys differ for '{table.Name}'");
         }
 
         var expectedNames = table.Indexes.Select(index => index.Name)
@@ -290,17 +274,18 @@ public static class SqliteMigrationBaseline
                 continue;
             }
 
-            if (!GetIndexColumns(connection, index.Name).SequenceEqual(
-                    index.Columns.Select(column => column.Name),
-                    StringComparer.Ordinal))
+            var descending = index.IsDescending;
+            var expectedColumns = index.Columns.Select((column, position) =>
+                (Name: (string?)column.Name, Descending: descending is not null &&
+                    (descending.Count == 0 || descending[position])));
+            if (!GetIndexColumns(connection, index.Name).SequenceEqual(expectedColumns))
             {
                 errors.Add($"index columns differ for '{index.Name}'");
             }
 
             if (index.Filter is not null &&
-                !NormalizeSql(GetIndexSql(connection, index.Name)).Contains(
-                    NormalizeSql(index.Filter),
-                    StringComparison.OrdinalIgnoreCase))
+                !SqlTokens(GetIndexSql(connection, index.Name)).SkipWhile(token => token != "WHERE")
+                    .Skip(1).SequenceEqual(SqlTokens(index.Filter), StringComparer.Ordinal))
             {
                 errors.Add($"index filter differs for '{index.Name}'");
             }
@@ -318,7 +303,8 @@ public static class SqliteMigrationBaseline
                 foreignKey.PrincipalTable.Name,
                 string.Join(",", foreignKey.Columns.Select(column => column.Name)),
                 string.Join(",", foreignKey.PrincipalColumns.Select(column => column.Name)),
-                GetDeleteAction(foreignKey.OnDeleteAction.ToString())))
+                "NO ACTION",
+                DeleteActions[foreignKey.OnDeleteAction]))
             .OrderBy(value => value, StringComparer.Ordinal)
             .ToArray();
 
@@ -337,7 +323,11 @@ public static class SqliteMigrationBaseline
         var names = new List<string>();
         using var command = connection.CreateCommand();
         command.CommandText =
-            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%';";
+            """
+            SELECT name FROM sqlite_master
+            WHERE type = 'table' AND name NOT GLOB 'sqlite_*'
+              AND name NOT IN ('__EFMigrationsHistory', '__EFMigrationsLock');
+            """;
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {
@@ -347,15 +337,18 @@ public static class SqliteMigrationBaseline
         return names.ToArray();
     }
 
-    private static string[] GetIndexColumns(DbConnection connection, string indexName)
+    private static (string? Name, bool Descending)[] GetIndexColumns(DbConnection connection, string indexName)
     {
-        var columns = new List<string>();
+        var columns = new List<(string? Name, bool Descending)>();
         using var command = connection.CreateCommand();
-        command.CommandText = $"PRAGMA index_info({QuoteIdentifier(indexName)});";
+        command.CommandText = $"PRAGMA index_xinfo({QuoteIdentifier(indexName)});";
         using var reader = command.ExecuteReader();
         while (reader.Read())
         {
-            columns.Add(reader.GetString(2));
+            if (reader.GetInt32(5) != 0)
+            {
+                columns.Add((reader.IsDBNull(2) ? null : reader.GetString(2), reader.GetInt32(3) != 0));
+            }
         }
 
         return columns.ToArray();
@@ -372,7 +365,7 @@ public static class SqliteMigrationBaseline
 
     private static string[] GetForeignKeys(DbConnection connection, string tableName)
     {
-        var rows = new List<(int Id, int Sequence, string Table, string From, string To, string OnDelete)>();
+        var rows = new List<(int Id, int Sequence, string Table, string From, string To, string OnUpdate, string OnDelete)>();
         using (var command = connection.CreateCommand())
         {
             command.CommandText = $"PRAGMA foreign_key_list({QuoteIdentifier(tableName)});";
@@ -384,7 +377,8 @@ public static class SqliteMigrationBaseline
                     reader.GetInt32(1),
                     reader.GetString(2),
                     reader.GetString(3),
-                    reader.GetString(4),
+                    reader.IsDBNull(4) ? string.Empty : reader.GetString(4),
+                    reader.GetString(5),
                     reader.GetString(6)));
             }
         }
@@ -399,7 +393,8 @@ public static class SqliteMigrationBaseline
                     orderedRows[0].Table,
                     string.Join(",", orderedRows.Select(row => row.From)),
                     string.Join(",", orderedRows.Select(row => row.To)),
-                    orderedRows[0].OnDelete.ToUpperInvariant());
+                    orderedRows[0].OnUpdate,
+                    orderedRows[0].OnDelete);
             })
             .ToArray();
     }
@@ -413,68 +408,21 @@ public static class SqliteMigrationBaseline
         return Convert.ToInt32(command.ExecuteScalar()) > 0;
     }
 
-    private static int ExecuteScalarInt(DbConnection connection, string sql)
-    {
-        using var command = connection.CreateCommand();
-        command.CommandText = sql;
-        return Convert.ToInt32(command.ExecuteScalar());
-    }
-
-    private static void RecordMigrations(
-        DbConnection connection,
-        IReadOnlyList<string> migrationIds)
-    {
-        if (migrationIds.Count == 0)
+    private static readonly IReadOnlyDictionary<ReferentialAction, string> DeleteActions =
+        new Dictionary<ReferentialAction, string>
         {
-            throw new InvalidOperationException(
-                "No EF Core migrations are available for the SQLite database.");
-        }
-
-        var productVersion = typeof(DbContext).Assembly.GetName().Version?.ToString(3)
-            ?? throw new InvalidOperationException(
-                "The EF Core product version could not be determined.");
-
-        using (var createTable = connection.CreateCommand())
-        {
-            createTable.CommandText =
-                """
-                CREATE TABLE IF NOT EXISTS "__EFMigrationsHistory" (
-                    "MigrationId" TEXT NOT NULL CONSTRAINT "PK___EFMigrationsHistory" PRIMARY KEY,
-                    "ProductVersion" TEXT NOT NULL
-                );
-                """;
-            createTable.ExecuteNonQuery();
-        }
-
-        foreach (var migrationId in migrationIds)
-        {
-            using var insert = connection.CreateCommand();
-            insert.CommandText =
-                """
-                INSERT OR IGNORE INTO "__EFMigrationsHistory" ("MigrationId", "ProductVersion")
-                VALUES (@migrationId, @productVersion);
-                """;
-            AddParameter(insert, "@migrationId", migrationId);
-            AddParameter(insert, "@productVersion", productVersion);
-            insert.ExecuteNonQuery();
-        }
-    }
-
-    private static string GetDeleteAction(string action) =>
-        action switch
-        {
-            "Cascade" => "CASCADE",
-            "Restrict" => "RESTRICT",
-            "SetNull" => "SET NULL",
-            "SetDefault" => "SET DEFAULT",
-            _ => "NO ACTION"
+            [ReferentialAction.NoAction] = "NO ACTION",
+            [ReferentialAction.Cascade] = "CASCADE",
+            [ReferentialAction.Restrict] = "RESTRICT",
+            [ReferentialAction.SetNull] = "SET NULL",
+            [ReferentialAction.SetDefault] = "SET DEFAULT"
         };
 
-    private static string NormalizeSql(string sql) =>
-        new string(sql
-            .Where(character => !char.IsWhiteSpace(character) &&
-                                character is not '"' and not '[' and not ']')
-            .ToArray());
+    private static IEnumerable<string> SqlTokens(string sql) =>
+        Regex.Matches(sql, """'(?:''|[^'])*'|"(?:""|[^"])*"|\[[^\]]*\]|\w+|[^\s]""")
+            .Select(token => token.Value[0] == '\''
+                ? token.Value
+                : token.Value.Trim('"', '[', ']').ToUpperInvariant());
 
     private static string QuoteIdentifier(string identifier) =>
         $"\"{identifier.Replace("\"", "\"\"")}\"";
