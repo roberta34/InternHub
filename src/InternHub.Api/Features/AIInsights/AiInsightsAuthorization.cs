@@ -7,7 +7,8 @@ public static class AiInsightsAuthorization
 {
     public const string ReaderPolicyName = "AiInsightsReader";
 
-    private const string RecruiterRole = "Recruiter";
+    internal const string RecruiterRole = "Recruiter";
+    internal const string AdminRole = "Admin";
     private const string StudentRole = "Student";
     private const string RoleClaimType = "role";
 
@@ -22,12 +23,13 @@ public static class AiInsightsAuthorization
                 .RequireAssertion(context => IsInsightsReader(context.User)));
     }
 
-    // aceleasi reguli ca la guard-ul de recruiter: rol Recruiter, si niciodata amestecat cu Student
-    public static bool IsInsightsReader(ClaimsPrincipal? user)
+    public static bool IsInsightsReader(ClaimsPrincipal? user) => GetReaderRole(user) is not null;
+
+    internal static string? GetReaderRole(ClaimsPrincipal? user)
     {
         if (user is null)
         {
-            return false;
+            return null;
         }
 
         var roles = user.Identities
@@ -35,10 +37,16 @@ public static class AiInsightsAuthorization
             .SelectMany(identity => identity.Claims
                 .Where(claim => IsRoleClaim(claim, identity))
                 .Select(claim => claim.Value))
-            .ToArray();
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
 
-        return roles.Any(role => string.Equals(role, RecruiterRole, StringComparison.OrdinalIgnoreCase))
-            && !roles.Any(role => string.Equals(role, StudentRole, StringComparison.OrdinalIgnoreCase));
+        var hasRecruiterRole = roles.Contains(RecruiterRole);
+        var hasAdminRole = roles.Contains(AdminRole);
+        if (roles.Contains(StudentRole) || hasRecruiterRole == hasAdminRole)
+        {
+            return null;
+        }
+
+        return hasRecruiterRole ? RecruiterRole : AdminRole;
     }
 
     private static bool IsRoleClaim(Claim claim, ClaimsIdentity identity) =>

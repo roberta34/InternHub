@@ -17,12 +17,12 @@ public sealed class AiInsightsAuthorizationTests
         { "student", Principal("Test", new Claim(ClaimTypes.Role, "Student")), false },
         { "recruiter and student", Principal("Test", new Claim(ClaimTypes.Role, "Recruiter"), new Claim("role", "Student")), false },
         { "authenticated without role", Principal("Test", new Claim("sub", "someone")), false },
-        { "other role", Principal("Test", new Claim(ClaimTypes.Role, "Admin")), false }
+        { "admin", Principal("Test", new Claim(ClaimTypes.Role, "Admin")), true }
     };
 
     [Theory]
     [MemberData(nameof(Callers))]
-    public void Given_Caller_When_CheckingReaderPolicy_Then_OnlyRecruitersWithoutStudentRoleAreAllowed(
+    public void Given_Caller_When_CheckingReaderRole_Then_OnlyRecruiterOrAdminWithoutStudentRoleIsAllowed(
         string description,
         ClaimsPrincipal? user,
         bool expectedAllowed)

@@ -3,7 +3,6 @@ using FluentAssertions;
 using InternHub.Api.Features.AIInsights;
 using InternHub.Api.Features.AIInsights.Calculation;
 using InternHub.Api.Features.AIInsights.GetSkillGapInsights;
-using InternHub.Api.Features.InternshipCandidacies.RecruiterAccess;
 using InternHub.Api.Features.Shared;
 using InternHub.Tests.Unit.AIInsights.Fakes;
 using Microsoft.Extensions.Options;
@@ -22,7 +21,7 @@ public sealed class GetSkillGapInsightsHandlerTests
     public async Task Given_UnauthenticatedCaller_When_Handling_Then_ReturnsUnauthorizedWithoutReadingSource()
     {
         // Arrange
-        var guard = FakeRecruiterAccessGuard.Unauthorized();
+        var guard = FakeInsightsAccessGuard.Unauthorized();
         var source = new FakeAiInsightsSource();
         var handler = CreateHandler(guard, source);
 
@@ -39,7 +38,7 @@ public sealed class GetSkillGapInsightsHandlerTests
     public async Task Given_StudentCaller_When_Handling_Then_ReturnsForbiddenWithoutReadingSource()
     {
         // Arrange
-        var guard = FakeRecruiterAccessGuard.Forbidden();
+        var guard = FakeInsightsAccessGuard.Forbidden();
         var source = new FakeAiInsightsSource();
         var handler = CreateHandler(guard, source);
         var user = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "Student")], "Test"));
@@ -63,7 +62,7 @@ public sealed class GetSkillGapInsightsHandlerTests
     {
         // Arrange
         var source = new FakeAiInsightsSource();
-        var handler = CreateHandler(FakeRecruiterAccessGuard.Authorized(), source);
+        var handler = CreateHandler(FakeInsightsAccessGuard.Authorized(), source);
 
         // Act
         var result = await handler.HandleAsync(new GetSkillGapInsightsQuery(null, fromDate, toDate));
@@ -80,7 +79,7 @@ public sealed class GetSkillGapInsightsHandlerTests
         var source = new FakeAiInsightsSource()
             .WithSnapshot(CurrentFromUtc, Snapshot(20, 12, Row("docker", 12, 10)));
         var timeProvider = new FixedTimeProvider(NowUtc);
-        var handler = CreateHandler(FakeRecruiterAccessGuard.Authorized(), source, timeProvider: timeProvider);
+        var handler = CreateHandler(FakeInsightsAccessGuard.Authorized(), source, timeProvider: timeProvider);
 
         // Act
         var result = await handler.HandleAsync(new GetSkillGapInsightsQuery(null, null, null));
@@ -102,7 +101,7 @@ public sealed class GetSkillGapInsightsHandlerTests
         var source = new FakeAiInsightsSource()
             .WithSnapshot(CurrentFromUtc, Snapshot(30, 9, Row("docker", 20, 9)))
             .WithSnapshot(PreviousFromUtc, Snapshot(40, 20, Row("docker", 20, 15)));
-        var handler = CreateHandler(FakeRecruiterAccessGuard.Authorized(), source);
+        var handler = CreateHandler(FakeInsightsAccessGuard.Authorized(), source);
 
         // Act
         var result = await handler.HandleAsync(new GetSkillGapInsightsQuery(null, null, null));
@@ -125,7 +124,7 @@ public sealed class GetSkillGapInsightsHandlerTests
         var source = new FakeAiInsightsSource()
             .WithSnapshot(CurrentFromUtc, Snapshot(20, 12, Row("docker", 12, 10), Row("rust", 4, 4)))
             .WithSnapshot(PreviousFromUtc, Snapshot(20, 12, Row("docker", 10, 10)));
-        var handler = CreateHandler(FakeRecruiterAccessGuard.Authorized(), source);
+        var handler = CreateHandler(FakeInsightsAccessGuard.Authorized(), source);
 
         // Act
         var result = await handler.HandleAsync(new GetSkillGapInsightsQuery(null, null, null));
@@ -147,7 +146,7 @@ public sealed class GetSkillGapInsightsHandlerTests
         var source = new FakeAiInsightsSource()
             .WithSnapshot(CurrentFromUtc, Snapshot(8, 6, Row("docker", 6, 5)));
         var options = new AiInsightsOptions { MinimumCohortSize = 5 };
-        var handler = CreateHandler(FakeRecruiterAccessGuard.Authorized(), source, options);
+        var handler = CreateHandler(FakeInsightsAccessGuard.Authorized(), source, options);
 
         // Act
         var result = await handler.HandleAsync(new GetSkillGapInsightsQuery(null, null, null));
@@ -174,7 +173,7 @@ public sealed class GetSkillGapInsightsHandlerTests
     }
 
     private static GetSkillGapInsightsHandler CreateHandler(
-        IRecruiterAccessGuard guard,
+        IInsightsAccessGuard guard,
         FakeAiInsightsSource source,
         AiInsightsOptions? options = null,
         TimeProvider? timeProvider = null) =>

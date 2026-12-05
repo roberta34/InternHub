@@ -10,7 +10,9 @@ public static class Endpoint
         {
             if (!RecruiterAuthorization.TryGetRecruiterId(httpContext, out var recruiterId))
             {
-                return Results.Json("Recruiter authentication is required.", statusCode: StatusCodes.Status401Unauthorized);
+                return httpContext.User.Identities.Any(identity => identity.IsAuthenticated)
+                    ? Results.Json("An authenticated recruiter identity is required.", statusCode: StatusCodes.Status403Forbidden)
+                    : Results.Json("Recruiter authentication is required.", statusCode: StatusCodes.Status401Unauthorized);
             }
 
             var result = handler.Handle(new CreateOfferCommand(

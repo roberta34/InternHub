@@ -1,13 +1,12 @@
 using InternHub.Api.Features.AIInsights.Calculation;
 using InternHub.Api.Features.AIInsights.Sources;
-using InternHub.Api.Features.InternshipCandidacies.RecruiterAccess;
 using InternHub.Api.Features.Shared;
 using Microsoft.Extensions.Options;
 
 namespace InternHub.Api.Features.AIInsights.GetSkillGapInsights;
 
 public sealed class GetSkillGapInsightsHandler(
-    IRecruiterAccessGuard recruiterAccessGuard,
+    IInsightsAccessGuard insightsAccessGuard,
     IAiInsightsSource insightsSource,
     SkillGapInsightsCalculator calculator,
     IOptions<AiInsightsOptions> options,
@@ -20,13 +19,19 @@ public sealed class GetSkillGapInsightsHandler(
         ArgumentNullException.ThrowIfNull(query);
         cancellationToken.ThrowIfCancellationRequested();
 
-        var access = await recruiterAccessGuard.ResolveAuthenticatedRecruiterAsync(
+        var access = await insightsAccessGuard.ResolveAsync(
             query.User,
             cancellationToken);
 
-        if (!access.IsAuthorized)
+        if (access == ResultStatus.Unauthorized)
         {
-            return access.ToFailure<GetSkillGapInsightsResponse>();
+            return Result<GetSkillGapInsightsResponse>.Unauthorized("Authentication is required.");
+        }
+
+        if (access != ResultStatus.Success)
+        {
+            return Result<GetSkillGapInsightsResponse>.Forbidden(
+                "A valid recruiter or administrator identity is required.");
         }
 
         var insightsOptions = options.Value;
