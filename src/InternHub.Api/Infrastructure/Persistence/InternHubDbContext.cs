@@ -5,8 +5,6 @@ using InternHub.Api.Domain.Offers;
 using InternHub.Api.Domain.Auth;
 using InternHub.Api.Domain.AIHistory;
 using InternHub.Api.Features.SupportImpersonation.Domain;
-using InternHub.Api.Infrastructure.AI.History;
-using InternHub.Api.Infrastructure.Identity.Impersonation;
 using InternHub.Domain.Students;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
@@ -28,12 +26,6 @@ public sealed class InternHubDbContext(DbContextOptions<InternHubDbContext> opti
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-        modelBuilder.ApplyConfiguration(new StudentConfiguration());
-        modelBuilder.ApplyConfiguration(new OfferConfiguration());
-        modelBuilder.ApplyConfiguration(new InternshipCandidacyConfiguration());
-        modelBuilder.ApplyConfiguration(new NotificationOutboxEntryConfiguration());
-        modelBuilder.ApplyConfiguration(new AiEvaluationHistoryConfiguration());
-        modelBuilder.ApplyConfiguration(new ImpersonationSessionConfiguration());
-        modelBuilder.ApplyConfiguration(new ImpersonationAuditRecordConfiguration());
+        modelBuilder.ApplyConfigurationsFromAssembly(typeof(InternHubDbContext).Assembly);
     }
 }
