@@ -12,7 +12,7 @@ public sealed class GetCurrentUserHandlerTests
         // Arrange
         var accountId = Guid.NewGuid();
         var studentId = Guid.NewGuid();
-        var handler = new GetCurrentUserHandler();
+        var handler = new GetCurrentUserHandler(new ProfileLookup(accountId, studentId));
         var query = new GetCurrentUserQuery(
             accountId.ToString("D"),
             "Student",
@@ -25,7 +25,7 @@ public sealed class GetCurrentUserHandlerTests
         // Assert
         result.Status.Should().Be(ResultStatus.Success);
         result.Value.Should().BeEquivalentTo(
-            new GetCurrentUserResponse(accountId, "Student", studentId, null));
+            new GetCurrentUserResponse(accountId, "Student", studentId, null, "Example Student", "account@example.test"));
     }
 
     [Fact]
@@ -34,7 +34,7 @@ public sealed class GetCurrentUserHandlerTests
         // Arrange
         var accountId = Guid.NewGuid();
         var recruiterId = Guid.NewGuid();
-        var handler = new GetCurrentUserHandler();
+        var handler = new GetCurrentUserHandler(new ProfileLookup(accountId, null));
         var query = new GetCurrentUserQuery(
             accountId.ToString("D"),
             "Recruiter",
@@ -47,7 +47,7 @@ public sealed class GetCurrentUserHandlerTests
         // Assert
         result.Status.Should().Be(ResultStatus.Success);
         result.Value.Should().BeEquivalentTo(
-            new GetCurrentUserResponse(accountId, "Recruiter", null, recruiterId));
+            new GetCurrentUserResponse(accountId, "Recruiter", null, recruiterId, null, "account@example.test"));
     }
 
     [Theory]
@@ -140,6 +140,20 @@ public sealed class GetCurrentUserHandlerTests
             "AccountId",
             "Role",
             "StudentId",
-            "RecruiterId");
+            "RecruiterId",
+            "FullName",
+            "Email");
+    }
+
+    private sealed class ProfileLookup(Guid expectedAccountId, Guid? expectedStudentId) : ICurrentUserProfileLookup
+    {
+        public Task<(string? FullName, string? Email)> FindAsync(
+            Guid accountId, Guid? studentId, CancellationToken cancellationToken)
+        {
+            accountId.Should().Be(expectedAccountId);
+            studentId.Should().Be(expectedStudentId);
+            return Task.FromResult<(string?, string?)>(
+                (studentId.HasValue ? "Example Student" : null, "account@example.test"));
+        }
     }
 }
