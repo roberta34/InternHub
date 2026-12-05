@@ -88,12 +88,35 @@ public class Offer
         string requirements,
         DateTime deadline,
         int maximumAvailableSlots,
+        Guid? recruiterId = null) =>
+        Create(
+            Guid.NewGuid(),
+            title,
+            companyName,
+            requirements,
+            deadline,
+            maximumAvailableSlots,
+            recruiterId);
+
+    // Explicit id: used only by the demo seed. Create requests never carry an id.
+    public static Result<Offer> Create(
+        Guid id,
+        string title,
+        string companyName,
+        string requirements,
+        DateTime deadline,
+        int maximumAvailableSlots,
         Guid? recruiterId = null)
     {
         if (!recruiterId.HasValue || recruiterId == Guid.Empty)
         {
             return Result<Offer>.Unauthorized(
                 "A valid authenticated Recruiter is required.");
+        }
+
+        if (id == Guid.Empty)
+        {
+            return Result<Offer>.Validation("Offer id is required.");
         }
 
         var error = Validate(
@@ -114,6 +137,7 @@ public class Offer
             deadline,
             maximumAvailableSlots)
         {
+            Id = id,
             RecruiterId = recruiterId
         };
 
