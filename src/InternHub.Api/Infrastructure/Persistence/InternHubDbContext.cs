@@ -1,3 +1,4 @@
+using InternHub.Api.Domain.Common;
 using InternHub.Api.Domain.InternshipCandidacies;
 using InternHub.Api.Domain.Notifications;
 using InternHub.Api.Domain.Offers;
@@ -14,7 +15,7 @@ using Microsoft.EntityFrameworkCore;
 namespace InternHub.Api.Infrastructure.Persistence;
 
 public sealed class InternHubDbContext(DbContextOptions<InternHubDbContext> options)
-    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options)
+    : IdentityDbContext<ApplicationUser, IdentityRole<Guid>, Guid>(options), IUnitOfWork
 {
     public DbSet<Student> Students => Set<Student>();
     public DbSet<Offer> Offers => Set<Offer>();
