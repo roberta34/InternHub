@@ -108,10 +108,12 @@ else
             <p class="design-catalog__selection">Selected tab: @_selectedTab</p>
             <Pager Page="@_page"
                    PageSize="@_pageSize"
-                   TotalCount="@(_showZeroResults ? 0 : 12)"
+                   TotalCount="@AvailableItemCount"
                    PageChanged="ChangePage"
                    PageSizeChanged="ChangePageSize" />
-            <p class="design-catalog__selection">Synthetic page: @_page · Page size: @_pageSize · 12 local items</p>
+            <p class="design-catalog__selection">
+                Synthetic page: @_page · Page size: @_pageSize · @AvailableItemCount available items
+            </p>
             <div class="design-catalog__controls">
                 <AppButton Variant="ButtonVariant.Ghost" OnClick="ToggleZeroResults">Toggle zero results</AppButton>
             </div>
@@ -185,7 +187,8 @@ else
     private string _confirmationStatus = "No action taken.";
 
     private bool IsDevelopmentCatalogAvailable => DevelopmentRouteCatalogs.Any();
-    private IReadOnlyList<CatalogRow> VisibleRows => _showEmptyRows
+    private int AvailableItemCount => _showZeroResults ? 0 : AllRows.Count;
+    private IReadOnlyList<CatalogRow> VisibleRows => _showZeroResults || _showEmptyRows
         ? Array.Empty<CatalogRow>()
         : AllRows.Skip((_page - 1) * _pageSize).Take(_pageSize).ToArray();
 
@@ -227,8 +230,9 @@ else
         builder.OpenElement(0, "button");
         builder.AddAttribute(1, "type", "button");
         builder.AddAttribute(2, "aria-label", $"Inspect {row.Name}");
-        builder.AddAttribute(3, "onclick", EventCallback.Factory.Create(this, ShowInfoToast));
-        builder.AddContent(4, "Inspect");
+        builder.AddAttribute(3, "class", "design-catalog__inspect");
+        builder.AddAttribute(4, "disabled", true);
+        builder.AddContent(5, "Inspect");
         builder.CloseElement();
     };
 
@@ -255,7 +259,11 @@ else
     private void EndPresentationSession() => _confirmationStatus = "Presentation session end requested.";
     private void ToggleTableLoading() => _isTableLoading = !_isTableLoading;
     private void ToggleEmptyRows() => _showEmptyRows = !_showEmptyRows;
-    private void ToggleZeroResults() => _showZeroResults = !_showZeroResults;
+    private void ToggleZeroResults()
+    {
+        _showZeroResults = !_showZeroResults;
+        _page = 1;
+    }
     private void ClearFilter() => _selectedTab = "all";
     private void SelectTab(string value) => _selectedTab = value;
     private void ChangePage(int page) => _page = page;

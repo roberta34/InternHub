@@ -29,6 +29,10 @@ public sealed class DesignCatalogTests
                 .Contain("Example validation message");
             component.Find("[role='tablist']").Should().NotBeNull();
             component.Find("[aria-label='Pagination']").Should().NotBeNull();
+            component.FindAll(".design-catalog__inspect")
+                .Should().NotBeEmpty()
+                .And.OnlyContain(button =>
+                    button.HasAttribute("disabled") && !button.HasAttribute("onclick"));
             component.FindAll("button").Select(button => button.TextContent.Trim())
                 .Should().Contain(["Open confirmation dialog", "Show success toast"]);
         });
@@ -70,9 +74,30 @@ public sealed class DesignCatalogTests
         pager.QuerySelector(".pager__page")!.TextContent.Should().Be("1 of 2");
         pager.QuerySelector(".pager__summary")!.TextContent.Should().Be("Showing 1–10 of 12");
 
+        pager.QuerySelector("select")!.Change("5");
+        pager.QuerySelector("[aria-label='Next page']")!.Click();
+        pager.QuerySelector("[aria-label='Next page']")!.Click();
+        pager.QuerySelector(".pager__page")!.TextContent.Should().Be("3 of 3");
+        component.FindAll(".design-catalog__selection")
+            .Should().Contain(item => item.TextContent.Contains(
+                "Synthetic page: 3 · Page size: 5 · 12 available items"));
+
         component.FindAll("button").Single(button => button.TextContent.Contains("Toggle zero results")).Click();
         pager.QuerySelector(".pager__summary")!.TextContent.Should().Be("Showing 0–0 of 0");
+        pager.QuerySelector(".pager__page")!.TextContent.Should().Be("0 of 0");
         pager.QuerySelector("[aria-label='Next page']")!.HasAttribute("disabled").Should().BeTrue();
+        component.FindAll(".design-catalog__selection")
+            .Should().Contain(item => item.TextContent.Contains(
+                "Synthetic page: 1 · Page size: 5 · 0 available items"));
+        component.Find(".data-table__state").TextContent.Should().Contain("No local examples.");
+
+        component.FindAll("button").Single(button => button.TextContent.Contains("Toggle zero results")).Click();
+        pager.QuerySelector(".pager__summary")!.TextContent.Should().Be("Showing 1–5 of 12");
+        pager.QuerySelector(".pager__page")!.TextContent.Should().Be("1 of 3");
+        component.FindAll(".design-catalog__selection")
+            .Should().Contain(item => item.TextContent.Contains(
+                "Synthetic page: 1 · Page size: 5 · 12 available items"));
+        component.FindAll("[aria-label='Synthetic catalog rows'] tbody tr").Should().HaveCount(5);
 
         component.FindAll("button").Single(button => button.TextContent.Contains("Toggle loading")).Click();
         component.Find(".data-table__state[aria-busy='true']").Should().NotBeNull();
