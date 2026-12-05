@@ -1,0 +1,17 @@
+[
+  {
+    "id": "51cfe397-bad9-4e08-9d8e-66ab09ce4cfb",
+    "offerId": "17070006-0000-4000-8000-000000000001",
+    "provider": "Baseline",
+    "promptVersion": "keyword-baseline-v1",
+    "matchedSkills": [
+      "SQL",
+      "C#"
+    ],
+    "missingSkills": [
+      "ASP.NET Core"
+    ],
+    "evaluatedAtUtc": "2026-12-05T16:28:49.9887851Z",
+    "expiresAtUtc": "2027-01-04T16:28:49.9887851Z"
+  }
+]

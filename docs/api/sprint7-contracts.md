@@ -156,3 +156,18 @@ Anularea cerută de client se propagă. Indisponibilitatea providerului cu fallb
 | Daria | GET candidacy by ID nu verifică rol sau ownership | Student owner sau Recruiter owner al ofertei |
 | Daria | AI History nu include `offerTitle` și `companyName`, iar notificările nu includ `offerTitle` și `studentFullName` | Adaugă câmpurile nullable în proiecțiile autorizate, inclusiv la resurse lipsă |
 | Roberta / Ariana / Carina / Daria | `PageRequest` validează intervalele, iar `Skip` nu protejează overflow. Rutele curente nu au paginare | Owner-ul fiecărei liste paginabile aplică validarea offset-ului, array-ul și `X-Total-Count`. Ariana deține contractul comun |
+
+## Exemple capturate prin HTTP
+
+Capturile provin din seed-ul demo pe SQLite temporar, cu Baseline și login Identity real. Datele sunt sintetice. Fișierele request pentru Auth arată forma payload-ului cu parola mascată, iar exemplul 200 de login păstrează durata raportată și maschează ambele tokenuri.
+
+| Rută | Exemple |
+|---|---|
+| POST `/auth/login` | [request](examples/auth/login.request.json), [200](examples/auth/login.200.json) |
+| POST `/auth/register-student` | [request](examples/auth/register-student.request.json), [201](examples/auth/register-student.201.json) |
+| GET `/auth/me` | [Student](examples/auth/me.student.200.json), [Recruiter](examples/auth/me.recruiter.200.json), [Admin](examples/auth/me.admin.200.json) |
+| GET `/offers`, GET `/offers/{id}` | [listă](examples/offers/list.200.json), [detalii](examples/offers/details.200.json) |
+| GET `/students/{studentId}/candidacies`, GET `/students/{studentId}/candidacies/summary` | [listă](examples/candidacies/student-list.200.json), [sumar](examples/candidacies/student-summary.200.json) |
+| POST `/offers/{offerId}/cv-feedback`, opt-out | [request](examples/cv-feedback/not-requested.request.json), [200](examples/cv-feedback/not-requested.200.json), [headere](examples/cv-feedback/not-requested.200.headers.json) |
+| POST `/offers/{offerId}/cv-feedback`, opt-in | [request](examples/cv-feedback/saved.request.json), [200](examples/cv-feedback/saved.200.json), [headere](examples/cv-feedback/saved.200.headers.json) |
+| GET `/ai-history` | [200 după opt-in](examples/ai-history/list.200.json) |
