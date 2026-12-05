@@ -8,6 +8,8 @@ using InternHub.Api.Infrastructure.Persistence;
 using InternHub.Domain.Students;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace InternHub.Tests.Integration.Persistence;
 
@@ -96,6 +98,83 @@ public sealed class SqliteMigrationBaselineTests
         (await restoredDb.AiEvaluationHistories.CountAsync()).Should().Be(1);
         (await restoredDb.Database.GetAppliedMigrationsAsync()).Should().BeEmpty();
     }
+
+    public static IEnumerable<object[]> BaselineMigrations()
+    {
+        using var db = CreateInMemoryContext();
+        return db.Database.GetMigrations().Select(migration => new object[] { migration }).ToArray();
+    }
+
+    [Theory]
+    [MemberData(nameof(BaselineMigrations))]
+    public async Task Given_MigratedDatabaseWithoutHistory_When_Baselined_Then_ReachesLatestSchemaAndPreservesData(
+        string migrationId)
+    {
+        // Arrange
+        using var files = new SqliteDatabaseFiles();
+        var studentId = Guid.NewGuid();
+        var offerId = Guid.NewGuid();
+        var candidacyId = Guid.NewGuid();
+        await using (var source = new InternHubDbContext(new DbContextOptionsBuilder<InternHubDbContext>()
+                         .UseSqlite(files.SourceConnectionString)
+                         .Options))
+        {
+            await source.GetService<IMigrator>().MigrateAsync(migrationId);
+
+            // Current entity mappings can require columns that do not exist at this migration.
+            await source.Database.ExecuteSqlAsync($"""
+                INSERT INTO Students (Id, FullName, Email)
+                VALUES ({studentId}, 'Baseline Sentinel', 'sentinel@example.test');
+                INSERT INTO Offers (Id, Title, CompanyName, Requirements, Deadline, MaximumAvailableSlots, IsClosed, Version)
+                VALUES ({offerId}, 'Baseline Sentinel Offer', 'Example Company', 'C#', {Timestamp.AddDays(10)}, 2, 0, 0);
+                INSERT INTO InternshipCandidacies (Id, StudentId, OfferId, ApplicationDate, Status)
+                VALUES ({candidacyId}, {studentId}, {offerId}, {Timestamp}, 'Submitted');
+                """);
+            await source.Database.ExecuteSqlRawAsync("""DROP TABLE "__EFMigrationsHistory";""");
+        }
+
+        File.Copy(files.SourcePath, files.WorkingPath);
+        await using var db = files.CreateWorkingContext();
+
+        // Act
+        db.MigrateAndBaseline();
+
+        // Assert
+        (await db.Database.GetAppliedMigrationsAsync()).Should().Equal(db.Database.GetMigrations());
+
+        await using var fresh = CreateInMemoryContext();
+        await fresh.Database.OpenConnectionAsync();
+        await fresh.Database.MigrateAsync();
+        const string schemaQuery = """
+            SELECT sql AS Value FROM sqlite_master
+            WHERE type IN ('table', 'index') AND name NOT GLOB 'sqlite_*'
+              AND name NOT IN ('__EFMigrationsHistory', '__EFMigrationsLock')
+            ORDER BY type, name;
+            """;
+        var schema = await db.Database.SqlQueryRaw<string>(schemaQuery).ToArrayAsync();
+        schema.Should().Equal(await fresh.Database.SqlQueryRaw<string>(schemaQuery).ToArrayAsync());
+
+        var student = await db.Students.AsNoTracking().SingleAsync();
+        student.Id.Should().Be(studentId);
+        student.FullName.Should().Be("Baseline Sentinel");
+        student.Email.Should().Be("sentinel@example.test");
+
+        var offer = await db.Offers.AsNoTracking().SingleAsync();
+        offer.Id.Should().Be(offerId);
+        offer.Title.Should().Be("Baseline Sentinel Offer");
+        offer.Deadline.Should().Be(Timestamp.AddDays(10));
+
+        var candidacy = await db.InternshipCandidacies.AsNoTracking().SingleAsync();
+        candidacy.Id.Should().Be(candidacyId);
+        candidacy.StudentId.Should().Be(studentId);
+        candidacy.OfferId.Should().Be(offerId);
+        candidacy.ApplicationDate.Should().Be(Timestamp);
+        candidacy.Status.Should().Be(InternshipCandidacyStatus.Submitted);
+    }
+
+    private static InternHubDbContext CreateInMemoryContext() =>
+        new(new DbContextOptionsBuilder<InternHubDbContext>().UseSqlite("Data Source=:memory:").Options);
+
 
     private static async Task CreatePopulatedDatabaseAsync(string connectionString)
     {
