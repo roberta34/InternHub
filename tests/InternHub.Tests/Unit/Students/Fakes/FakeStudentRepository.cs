@@ -10,7 +10,7 @@ internal sealed class FakeStudentRepository : IStudentRepository
     public bool UpdateResult { get; set; } = true;
     public int GetByIdCallCount { get; private set; }
 
-    public bool Add(Student student) =>
+    public bool AddAndSave(Student student) =>
         AddResult && _students.TryAdd(student.Id, student);
 
     public Student? GetById(Guid id)
@@ -21,7 +21,7 @@ internal sealed class FakeStudentRepository : IStudentRepository
 
     public IReadOnlyList<Student> GetAll() => _students.Values.ToList();
 
-    public bool Update(Student student)
+    public bool UpdateAndSave(Student student)
     {
         if (!UpdateResult)
         {
@@ -37,5 +37,5 @@ internal sealed class FakeStudentRepository : IStudentRepository
         return true;
     }
 
-    public bool Delete(Guid id) => _students.Remove(id);
+    public bool DeleteAndSave(Guid id) => _students.Remove(id);
 }

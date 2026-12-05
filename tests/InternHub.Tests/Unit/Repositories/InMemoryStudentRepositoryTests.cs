@@ -12,14 +12,14 @@ public class InMemoryStudentRepositoryTests
         var id = Guid.NewGuid();
 
         Assert.True(
-            repository.Add(
+            repository.AddAndSave(
                 new Student(
                     id,
                     "Ana",
                     "a@b.com")));
 
         Assert.False(
-            repository.Add(
+            repository.AddAndSave(
                 new Student(
                     id,
                     "Alt Nume",
@@ -36,7 +36,7 @@ public class InMemoryStudentRepositoryTests
             "Ana",
             "a@b.com");
 
-        repository.Add(student);
+        repository.AddAndSave(student);
 
         var result = repository.GetById(student.Id);
 
@@ -59,7 +59,7 @@ public class InMemoryStudentRepositoryTests
     {
         var repository = new InMemoryStudentRepository();
 
-        repository.Add(
+        repository.AddAndSave(
             new Student(
                 Guid.NewGuid(),
                 "Ana",
@@ -67,7 +67,7 @@ public class InMemoryStudentRepositoryTests
 
         var snapshot = repository.GetAll();
 
-        repository.Add(
+        repository.AddAndSave(
             new Student(
                 Guid.NewGuid(),
                 "Ion",
@@ -87,7 +87,7 @@ public class InMemoryStudentRepositoryTests
             "Ana Pop",
             "ana@mail.com");
 
-        var result = repository.Add(student);
+        var result = repository.AddAndSave(student);
 
         Assert.True(result);
     }
@@ -107,8 +107,8 @@ public class InMemoryStudentRepositoryTests
             "Ion Popescu",
             "ion@mail.com");
 
-        repository.Add(firstStudent);
-        repository.Add(secondStudent);
+        repository.AddAndSave(firstStudent);
+        repository.AddAndSave(secondStudent);
 
         var result = repository.GetAll();
 
@@ -128,14 +128,14 @@ public class InMemoryStudentRepositoryTests
             "Ana Pop",
             "ana@mail.com");
 
-        repository.Add(student);
+        repository.AddAndSave(student);
 
         var updatedStudent = new Student(
             id,
             "Ana Popescu",
             "ana.popescu@mail.com");
 
-        var result = repository.Update(updatedStudent);
+        var result = repository.UpdateAndSave(updatedStudent);
 
         Assert.True(result);
 
@@ -156,7 +156,7 @@ public class InMemoryStudentRepositoryTests
             "Ana Pop",
             "ana@mail.com");
 
-        var result = repository.Update(student);
+        var result = repository.UpdateAndSave(student);
 
         Assert.False(result);
     }
@@ -171,9 +171,9 @@ public class InMemoryStudentRepositoryTests
             "Ana Pop",
             "ana@mail.com");
 
-        repository.Add(student);
+        repository.AddAndSave(student);
 
-        var result = repository.Delete(student.Id);
+        var result = repository.DeleteAndSave(student.Id);
 
         Assert.True(result);
         Assert.Null(repository.GetById(student.Id));
@@ -184,7 +184,7 @@ public class InMemoryStudentRepositoryTests
     {
         var repository = new InMemoryStudentRepository();
 
-        var result = repository.Delete(Guid.NewGuid());
+        var result = repository.DeleteAndSave(Guid.NewGuid());
 
         Assert.False(result);
     }

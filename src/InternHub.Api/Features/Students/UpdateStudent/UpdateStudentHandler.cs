@@ -23,7 +23,7 @@ public sealed class UpdateStudentHandler(IStudentRepository students) : IUpdateS
             return Result<bool>.Validation(ex.Message);
         }
 
-        if (!students.Update(student))
+        if (!students.UpdateAndSave(student))
         {
             return Result<bool>.Conflict($"Student {student.Id} already exists.");
         }

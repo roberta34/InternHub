@@ -13,7 +13,7 @@ internal sealed class FakeOfferRepository : IOfferRepository
     public Exception? UpdateException { get; set; }
     public bool UpdateResult { get; set; } = true;
 
-    public bool Add(Offer offer)
+    public bool AddAndSave(Offer offer)
     {
         if (!AddResult)
         {
@@ -34,7 +34,7 @@ internal sealed class FakeOfferRepository : IOfferRepository
     public IReadOnlyCollection<Offer> GetAll() =>
         Offers.ToArray();
 
-    public bool Update(Offer offer)
+    public bool UpdateAndSave(Offer offer)
     {
         UpdateCallCount++;
 
@@ -46,7 +46,7 @@ internal sealed class FakeOfferRepository : IOfferRepository
         return UpdateResult && Offers.Any(existing => existing.Id == offer.Id);
     }
 
-    public bool Delete(Guid id)
+    public bool DeleteAndSave(Guid id)
     {
         DeleteCallCount++;
         var offer = GetById(id);

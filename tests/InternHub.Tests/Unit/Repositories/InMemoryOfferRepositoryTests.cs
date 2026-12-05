@@ -20,7 +20,7 @@ public class InMemoryOfferRepositoryTests
         var repository = new InMemoryOfferRepository();
         var offer = CreateOffer();
 
-        var result = repository.Add(offer);
+        var result = repository.AddAndSave(offer);
 
         Assert.True(result);
     }
@@ -31,9 +31,9 @@ public class InMemoryOfferRepositoryTests
         var repository = new InMemoryOfferRepository();
         var offer = CreateOffer();
 
-        repository.Add(offer);
+        repository.AddAndSave(offer);
 
-        var result = repository.Add(offer);
+        var result = repository.AddAndSave(offer);
 
         Assert.False(result);
     }
@@ -44,7 +44,7 @@ public class InMemoryOfferRepositoryTests
         var repository = new InMemoryOfferRepository();
         var offer = CreateOffer();
 
-        repository.Add(offer);
+        repository.AddAndSave(offer);
 
         var result = repository.GetById(offer.Id);
 
@@ -67,8 +67,8 @@ public class InMemoryOfferRepositoryTests
     {
         var repository = new InMemoryOfferRepository();
 
-        repository.Add(CreateOffer());
-        repository.Add(CreateOffer());
+        repository.AddAndSave(CreateOffer());
+        repository.AddAndSave(CreateOffer());
 
         var result = repository.GetAll();
 
@@ -81,11 +81,11 @@ public class InMemoryOfferRepositoryTests
         var repository = new InMemoryOfferRepository();
 
         var firstOffer = CreateOffer();
-        repository.Add(firstOffer);
+        repository.AddAndSave(firstOffer);
 
         var snapshot = repository.GetAll();
 
-        repository.Add(CreateOffer());
+        repository.AddAndSave(CreateOffer());
 
         Assert.Single(snapshot);
         Assert.Equal(2, repository.GetAll().Count);
@@ -97,7 +97,7 @@ public class InMemoryOfferRepositoryTests
         var repository = new InMemoryOfferRepository();
         var offer = CreateOffer();
 
-        repository.Add(offer);
+        repository.AddAndSave(offer);
 
         offer.Update(
             "Updated Software Engineer Intern",
@@ -106,7 +106,7 @@ public class InMemoryOfferRepositoryTests
             DateTime.UtcNow.AddDays(60),
             5);
 
-        var result = repository.Update(offer);
+        var result = repository.UpdateAndSave(offer);
 
         Assert.True(result);
     }
@@ -117,7 +117,7 @@ public class InMemoryOfferRepositoryTests
         var repository = new InMemoryOfferRepository();
         var offer = CreateOffer();
 
-        var result = repository.Update(offer);
+        var result = repository.UpdateAndSave(offer);
 
         Assert.False(result);
     }
@@ -128,9 +128,9 @@ public class InMemoryOfferRepositoryTests
         var repository = new InMemoryOfferRepository();
         var offer = CreateOffer();
 
-        repository.Add(offer);
+        repository.AddAndSave(offer);
 
-        var result = repository.Delete(offer.Id);
+        var result = repository.DeleteAndSave(offer.Id);
 
         Assert.True(result);
         Assert.Null(repository.GetById(offer.Id));
@@ -141,7 +141,7 @@ public class InMemoryOfferRepositoryTests
     {
         var repository = new InMemoryOfferRepository();
 
-        var result = repository.Delete(Guid.NewGuid());
+        var result = repository.DeleteAndSave(Guid.NewGuid());
 
         Assert.False(result);
     }

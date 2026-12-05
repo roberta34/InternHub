@@ -2,9 +2,18 @@ namespace InternHub.Domain.Students;
 
 public interface IStudentRepository
 {
-    bool Add(Student student);
+    [Obsolete("Saves immediately. Use Add and IUnitOfWork.SaveChangesAsync.")]
+    bool AddAndSave(Student student);
+
+    [Obsolete("Synchronous read. Use GetByIdAsync.")]
     Student? GetById(Guid id);
+
+    [Obsolete("Synchronous read.")]
     IReadOnlyList<Student> GetAll();
-    bool Update(Student student);
-    bool Delete(Guid id);
+
+    [Obsolete("Saves immediately. Change the tracked entity and call IUnitOfWork.SaveChangesAsync.")]
+    bool UpdateAndSave(Student student);
+
+    [Obsolete("Saves immediately. Use Remove and IUnitOfWork.SaveChangesAsync.")]
+    bool DeleteAndSave(Guid id);
 }

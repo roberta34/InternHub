@@ -6,7 +6,7 @@ namespace InternHub.Api.Infrastructure.Persistence;
 
 public sealed class EfCoreStudentRepository(InternHubDbContext db) : IStudentRepository
 {
-    public bool Add(Student student)
+    public bool AddAndSave(Student student)
     {
         db.Students.Add(student);
         try
@@ -45,7 +45,7 @@ public sealed class EfCoreStudentRepository(InternHubDbContext db) : IStudentRep
             .ToList();
     }
 
-    public bool Update(Student student)
+    public bool UpdateAndSave(Student student)
     {
         var exists = db.Students.Any(s => s.Id == student.Id);
         if (!exists)
@@ -67,7 +67,7 @@ public sealed class EfCoreStudentRepository(InternHubDbContext db) : IStudentRep
         return true;
     }
 
-    public bool Delete(Guid id)
+    public bool DeleteAndSave(Guid id)
     {
         var student = db.Students.FirstOrDefault(s => s.Id == id);
         if (student is null)

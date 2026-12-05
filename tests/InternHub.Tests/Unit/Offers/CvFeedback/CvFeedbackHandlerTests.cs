@@ -29,7 +29,7 @@ public sealed class CvFeedbackHandlerTests
             ["Consider gaining experience with Docker."],
             "Matched 2 of 3 recognized required skills.");
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService(evaluation);
         var studentAccessGuard = new FakeStudentAccessGuard();
         var historySaveAdapter = new FakeAiEvaluationHistorySaveAdapter();
@@ -71,7 +71,7 @@ public sealed class CvFeedbackHandlerTests
             ["Suggestion that is not persisted."],
             "Summary that is not persisted.");
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService(evaluation);
         var studentAccessGuard = new FakeStudentAccessGuard();
         var historySaveAdapter = new FakeAiEvaluationHistorySaveAdapter();
@@ -115,7 +115,7 @@ public sealed class CvFeedbackHandlerTests
         // Arrange
         var offer = CreateOffer();
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService();
         var studentAccessGuard = new FakeStudentAccessGuard(
             StudentAccessResult.Unauthorized("Authentication is required."));
@@ -144,7 +144,7 @@ public sealed class CvFeedbackHandlerTests
         // Arrange
         var offer = CreateOffer();
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService();
         var studentAccessGuard = new FakeStudentAccessGuard(
             StudentAccessResult.Forbidden("Only students can save history."));
@@ -175,7 +175,7 @@ public sealed class CvFeedbackHandlerTests
         // Arrange
         var offer = CreateOffer();
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService();
         var historySaveAdapter = new FakeAiEvaluationHistorySaveAdapter
         {
@@ -210,7 +210,7 @@ public sealed class CvFeedbackHandlerTests
         const string summary = "SYNTHETIC_PRIVATE_SUMMARY_6c14";
         var offer = CreateOffer();
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService(
             new RecruiterEvaluationResult(
                 ["SyntheticSkill"],
@@ -253,7 +253,7 @@ public sealed class CvFeedbackHandlerTests
         const string cvText = "SYNTHETIC_PRIVATE_CV_4d2b";
         var offer = CreateOffer();
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService();
         var historySaveAdapter = new FakeAiEvaluationHistorySaveAdapter(
             Result<AiEvaluationHistorySaveOutcome>.ServiceUnavailable(
@@ -286,7 +286,7 @@ public sealed class CvFeedbackHandlerTests
         // Arrange
         var offer = CreateOffer();
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService();
         var historySaveAdapter = new FakeAiEvaluationHistorySaveAdapter(
             Result<AiEvaluationHistorySaveOutcome>.Forbidden(
@@ -317,7 +317,7 @@ public sealed class CvFeedbackHandlerTests
         // Arrange
         var offer = CreateOffer();
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService();
         var historySaveAdapter = new FakeAiEvaluationHistorySaveAdapter
         {
@@ -414,7 +414,7 @@ public sealed class CvFeedbackHandlerTests
         // Arrange
         var offer = CreateOffer();
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService();
         var handler = CreateHandler(offers, evaluator);
         using var cancellationSource = new CancellationTokenSource();
@@ -437,7 +437,7 @@ public sealed class CvFeedbackHandlerTests
         // Arrange
         var offer = CreateOffer();
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService
         {
             Exception = new StudentCvFeedbackProviderException(
@@ -463,7 +463,7 @@ public sealed class CvFeedbackHandlerTests
         // Arrange
         var offer = CreateOffer();
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService
         {
             Exception = new StudentCvFeedbackProviderException(
@@ -489,7 +489,7 @@ public sealed class CvFeedbackHandlerTests
         // Arrange
         var offer = CreateOffer();
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService
         {
             Exception = new StudentCvFeedbackProviderException(
@@ -515,7 +515,7 @@ public sealed class CvFeedbackHandlerTests
         // Arrange
         var offer = CreateOffer();
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService
         {
             Exception = new HttpRequestException("Unexpected HTTP failure.")
@@ -538,7 +538,7 @@ public sealed class CvFeedbackHandlerTests
         // Arrange
         var offer = CreateOffer();
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService
         {
             Exception = new InvalidOperationException("Unexpected bug.")
@@ -561,7 +561,7 @@ public sealed class CvFeedbackHandlerTests
         // Arrange
         var offer = CreateOffer();
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var evaluator = new FakeRecruiterEvaluationService
         {
             Exception = new OperationCanceledException("Canceled by caller.")
@@ -630,7 +630,7 @@ public sealed class CvFeedbackHandlerTests
 
         public int GetByIdCallCount { get; private set; }
 
-        public bool Add(Offer offer)
+        public bool AddAndSave(Offer offer)
         {
             _offers.Add(offer);
             return true;
@@ -644,10 +644,10 @@ public sealed class CvFeedbackHandlerTests
 
         public IReadOnlyCollection<Offer> GetAll() => _offers.ToArray();
 
-        public bool Update(Offer offer) =>
+        public bool UpdateAndSave(Offer offer) =>
             _offers.Any(existingOffer => existingOffer.Id == offer.Id);
 
-        public bool Delete(Guid id)
+        public bool DeleteAndSave(Guid id)
         {
             var offer = GetById(id);
             return offer is not null && _offers.Remove(offer);

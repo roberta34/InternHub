@@ -7,7 +7,7 @@ namespace InternHub.Api.Infrastructure.Persistence;
 
 public sealed class EfCoreInternshipCandidacyRepository(InternHubDbContext db) : IInternshipCandidacyRepository
 {
-       public bool Add(InternshipCandidacy candidacy)
+       public bool AddAndSave(InternshipCandidacy candidacy)
        {
               ArgumentNullException.ThrowIfNull(candidacy);
               db.InternshipCandidacies.Add(candidacy);
@@ -56,7 +56,7 @@ public sealed class EfCoreInternshipCandidacyRepository(InternHubDbContext db) :
                c.OfferId == offerId &&
                c.Status == InternshipCandidacyStatus.Accepted);
 
-       public bool Update(InternshipCandidacy candidacy)
+       public bool UpdateAndSave(InternshipCandidacy candidacy)
        {
            ArgumentNullException.ThrowIfNull(candidacy);
 

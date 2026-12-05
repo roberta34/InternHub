@@ -34,11 +34,11 @@ public sealed class GetStudentCandidaciesHandlerTests
         candidacies.Seed(newer);
 
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
 
         var offers = new FakeOfferRepository();
-        offers.Add(olderOffer);
-        offers.Add(newerOffer);
+        offers.AddAndSave(olderOffer);
+        offers.AddAndSave(newerOffer);
 
         var handler = new GetStudentCandidaciesHandler(
             candidacies,
@@ -77,11 +77,11 @@ public sealed class GetStudentCandidaciesHandlerTests
         candidacies.Seed(otherCandidacy);
 
         var students = new FakeStudentRepository();
-        students.Add(student);
-        students.Add(otherStudent);
+        students.AddAndSave(student);
+        students.AddAndSave(otherStudent);
 
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
 
         var handler = new GetStudentCandidaciesHandler(
             candidacies,
@@ -125,7 +125,7 @@ public sealed class GetStudentCandidaciesHandlerTests
         // Arrange
         var student = new Student(Guid.NewGuid(), "Test Student", "student@example.test");
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var candidacies = new FakeInternshipCandidacyRepository();
         var handler = new GetStudentCandidaciesHandler(
             candidacies,
@@ -154,10 +154,10 @@ public sealed class GetStudentCandidaciesHandlerTests
         var before = candidacies.Candidacies.ToArray();
 
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
 
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
 
         var handler = new GetStudentCandidaciesHandler(
             candidacies,
@@ -200,11 +200,11 @@ public sealed class GetStudentCandidaciesHandlerTests
         candidacies.Seed(firstById);
 
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
 
         var offers = new FakeOfferRepository();
-        offers.Add(firstOffer);
-        offers.Add(secondOffer);
+        offers.AddAndSave(firstOffer);
+        offers.AddAndSave(secondOffer);
 
         var handler = new GetStudentCandidaciesHandler(
             candidacies,
@@ -230,7 +230,7 @@ public sealed class GetStudentCandidaciesHandlerTests
         var candidacies = new FakeInternshipCandidacyRepository();
         candidacies.Seed(candidacy);
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var handler = new GetStudentCandidaciesHandler(
             candidacies,
             students,
@@ -256,9 +256,9 @@ public sealed class GetStudentCandidaciesHandlerTests
         var candidacies = new FakeInternshipCandidacyRepository();
         candidacies.Seed(CreateCandidacy(student.Id, offer.Id, Now));
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var handler = new GetStudentCandidaciesHandler(
             candidacies,
             students,
@@ -287,10 +287,10 @@ public sealed class GetStudentCandidaciesHandlerTests
         var candidacies = new FakeInternshipCandidacyRepository();
         candidacies.Seed(CreateCandidacy(studentB.Id, offer.Id, Now));
         var students = new FakeStudentRepository();
-        students.Add(studentA);
-        students.Add(studentB);
+        students.AddAndSave(studentA);
+        students.AddAndSave(studentB);
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var handler = new GetStudentCandidaciesHandler(
             candidacies,
             students,
@@ -318,9 +318,9 @@ public sealed class GetStudentCandidaciesHandlerTests
         var candidacies = new FakeInternshipCandidacyRepository();
         candidacies.Seed(CreateCandidacy(student.Id, offer.Id, Now));
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var handler = new GetStudentCandidaciesHandler(
             candidacies,
             students,
@@ -359,7 +359,7 @@ public sealed class GetStudentCandidaciesHandlerTests
         var student = new Student(Guid.NewGuid(), "Student", "student@example.test");
         var candidacies = new FakeInternshipCandidacyRepository();
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var offers = new FakeOfferRepository();
         var handler = new GetStudentCandidaciesHandler(
             candidacies,
@@ -386,7 +386,7 @@ public sealed class GetStudentCandidaciesHandlerTests
         var student = new Student(Guid.NewGuid(), "Student", "student@example.test");
         var candidacies = new FakeInternshipCandidacyRepository();
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var offers = new FakeOfferRepository();
         var handler = new GetStudentCandidaciesHandler(
             candidacies,
@@ -425,7 +425,7 @@ public sealed class GetStudentCandidaciesHandlerTests
         // Arrange
         var student = new Student(Guid.NewGuid(), "Test Student", "student@example.test");
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var guard = new FakeStudentAccessGuard();
         var handler = new GetStudentCandidaciesHandler(
             new FakeInternshipCandidacyRepository(),
@@ -453,7 +453,7 @@ public sealed class GetStudentCandidaciesHandlerTests
         // Arrange
         var student = new Student(Guid.NewGuid(), "Test Student", "student@example.test");
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
         var candidacies = new FakeInternshipCandidacyRepository();
         var handler = new GetStudentCandidaciesHandler(
             candidacies,

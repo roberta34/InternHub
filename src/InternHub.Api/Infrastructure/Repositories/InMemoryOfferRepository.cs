@@ -6,7 +6,7 @@ public class InMemoryOfferRepository : IOfferRepository
 {
     private readonly ConcurrentDictionary<Guid, Offer> _offers = new();
     
-    public bool Add(Offer offer)
+    public bool AddAndSave(Offer offer)
     {
         return _offers.TryAdd(offer.Id, offer);
     }
@@ -23,7 +23,7 @@ public class InMemoryOfferRepository : IOfferRepository
         return _offers.Values.ToArray();
     }
 
-    public bool Update(Offer offer)
+    public bool UpdateAndSave(Offer offer)
     {
         if (!_offers.TryGetValue(offer.Id, out var currentOffer))
         {
@@ -36,7 +36,7 @@ public class InMemoryOfferRepository : IOfferRepository
             currentOffer);
     }
 
-    public bool Delete(Guid id)
+    public bool DeleteAndSave(Guid id)
     {
         return _offers.TryRemove(id, out _);
     }

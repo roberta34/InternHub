@@ -38,7 +38,7 @@ public sealed class GetOfferCandidaciesHandlerTests
         // Arrange
         var offer = CreateOffer();
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var handler = new GetOfferCandidaciesHandler(
             new FakeInternshipCandidacyRepository(),
             offers,
@@ -76,11 +76,11 @@ public sealed class GetOfferCandidaciesHandlerTests
         candidacies.Seed(otherCandidacy);
 
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
-        offers.Add(otherOffer);
+        offers.AddAndSave(offer);
+        offers.AddAndSave(otherOffer);
 
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
 
         var handler = new GetOfferCandidaciesHandler(candidacies, offers, students);
 
@@ -113,10 +113,10 @@ public sealed class GetOfferCandidaciesHandlerTests
         candidacies.Seed(sameDateFirstById);
 
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
 
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
 
         var handler = new GetOfferCandidaciesHandler(candidacies, offers, students);
 
@@ -143,10 +143,10 @@ public sealed class GetOfferCandidaciesHandlerTests
         var before = candidacies.Candidacies.ToArray();
 
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
 
         var students = new FakeStudentRepository();
-        students.Add(student);
+        students.AddAndSave(student);
 
         var handler = new GetOfferCandidaciesHandler(candidacies, offers, students);
 
@@ -170,7 +170,7 @@ public sealed class GetOfferCandidaciesHandlerTests
         var candidacies = new FakeInternshipCandidacyRepository();
         candidacies.Seed(candidacy);
         var offers = new FakeOfferRepository();
-        offers.Add(offer);
+        offers.AddAndSave(offer);
         var handler = new GetOfferCandidaciesHandler(candidacies, offers, new FakeStudentRepository());
 
         // Act

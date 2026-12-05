@@ -16,7 +16,7 @@ internal sealed class FakeInternshipCandidacyRepository : IInternshipCandidacyRe
     public void Seed(InternshipCandidacy candidacy) =>
         _candidacies.Add(candidacy);
 
-    public bool Add(InternshipCandidacy candidacy)
+    public bool AddAndSave(InternshipCandidacy candidacy)
     {
         AddCallCount++;
 
@@ -57,7 +57,7 @@ internal sealed class FakeInternshipCandidacyRepository : IInternshipCandidacyRe
             candidacy.OfferId == offerId &&
             candidacy.Status == InternshipCandidacyStatus.Accepted);
 
-    public bool Update(InternshipCandidacy candidacy)
+    public bool UpdateAndSave(InternshipCandidacy candidacy)
     {
         UpdateCallCount++;
 

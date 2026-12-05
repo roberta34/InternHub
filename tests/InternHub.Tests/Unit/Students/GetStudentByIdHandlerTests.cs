@@ -15,7 +15,7 @@ public sealed class GetStudentByIdHandlerTests
         // Arrange
         var student = new Student(Guid.NewGuid(), "Ana Pop", "ana@mail.com");
         var repository = new FakeStudentRepository();
-        repository.Add(student);
+        repository.AddAndSave(student);
         var handler = new GetStudentByIdHandler(repository);
 
         // Act
@@ -50,7 +50,7 @@ public sealed class GetStudentByIdHandlerTests
         // Arrange
         var student = new Student(Guid.NewGuid(), "Ana Pop", "ana@mail.com");
         var repository = new FakeStudentRepository();
-        repository.Add(student);
+        repository.AddAndSave(student);
         var handler = new GetStudentByIdHandler(repository);
 
         // Act

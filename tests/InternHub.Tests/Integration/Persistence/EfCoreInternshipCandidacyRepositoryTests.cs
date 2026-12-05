@@ -32,7 +32,7 @@ public sealed class EfCoreInternshipCandidacyRepositoryTests
             var repository = new EfCoreInternshipCandidacyRepository(context);
 
             // Act
-            var added = repository.Add(candidacy);
+            var added = repository.AddAndSave(candidacy);
 
             // Assert
             added.Should().BeTrue();
@@ -325,7 +325,7 @@ public sealed class EfCoreInternshipCandidacyRepositoryTests
         using (var context = new InternHubDbContext(options))
         {
             var repository = new EfCoreInternshipCandidacyRepository(context);
-            result = repository.Update(updated);
+            result = repository.UpdateAndSave(updated);
         }
 
         // Assert
@@ -353,7 +353,7 @@ public sealed class EfCoreInternshipCandidacyRepositoryTests
         using (var context = new InternHubDbContext(options))
         {
             var repository = new EfCoreInternshipCandidacyRepository(context);
-            result = repository.Update(missing);
+            result = repository.UpdateAndSave(missing);
         }
 
         // Assert

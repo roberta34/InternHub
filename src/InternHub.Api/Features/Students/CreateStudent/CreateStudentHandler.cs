@@ -18,7 +18,7 @@ public sealed class CreateStudentHandler(IStudentRepository students) : ICreateS
             return Result<CreateStudentResponse>.Validation(exception.Message);
         }
 
-        if (!students.Add(student))
+        if (!students.AddAndSave(student))
         {
             return Result<CreateStudentResponse>.Conflict($"Student {student.Id} already exists.");
         }

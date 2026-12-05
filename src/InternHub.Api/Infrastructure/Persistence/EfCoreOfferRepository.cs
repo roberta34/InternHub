@@ -5,7 +5,7 @@ namespace InternHub.Api.Infrastructure.Persistence;
 
 public sealed class EfCoreOfferRepository(InternHubDbContext db) : IOfferRepository
 {
-    public bool Add(Offer offer)
+    public bool AddAndSave(Offer offer)
     {
         db.Offers.Add(offer);
         db.SaveChanges();
@@ -26,7 +26,7 @@ public sealed class EfCoreOfferRepository(InternHubDbContext db) : IOfferReposit
             .ToList();
     }
 
-    public bool Update(Offer offer)
+    public bool UpdateAndSave(Offer offer)
     {
         var exists = db.Offers.Any(o => o.Id == offer.Id);
         if (!exists)
@@ -48,7 +48,7 @@ public sealed class EfCoreOfferRepository(InternHubDbContext db) : IOfferReposit
         return true;
     }
 
-    public bool Delete(Guid id)
+    public bool DeleteAndSave(Guid id)
     {
         var offer = db.Offers.FirstOrDefault(o => o.Id == id);
         if (offer is null)

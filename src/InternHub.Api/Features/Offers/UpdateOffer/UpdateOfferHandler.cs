@@ -53,7 +53,7 @@ public sealed class UpdateOfferHandler(
 
         try
         {
-            if (!offers.Update(offer))
+            if (!offers.UpdateAndSave(offer))
             {
                 return Result<bool>.NotFound($"Offer {command.Id} not found.");
             }
