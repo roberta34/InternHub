@@ -1,0 +1,209 @@
+.valid.modified:not([type="checkbox"]) {
+    outline: 2px solid var(--color-success);
+}
+
+.invalid {
+    outline: 2px solid var(--color-error);
+}
+
+.validation-message {
+    color: var(--color-error);
+}
+
+#blazor-error-ui {
+    color-scheme: light only;
+    position: fixed;
+    z-index: 1000;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    display: none;
+    box-sizing: border-box;
+    padding: var(--space-3) var(--space-8);
+    border-top: 2px solid #6b4c00;
+    background: #fff5d6;
+    color: #3d2c00;
+}
+
+#blazor-error-ui .dismiss {
+    position: absolute;
+    top: var(--space-2);
+    right: var(--space-3);
+    cursor: pointer;
+}
+
+.blazor-error-boundary {
+    padding: var(--space-4);
+    border: 2px solid var(--color-error);
+    background: var(--color-error-surface);
+    color: var(--color-ink);
+}
+
+.blazor-error-boundary::after {
+    content: "An error has occurred.";
+}
+
+.loading-progress {
+    position: absolute;
+    inset: 20vh 0 auto;
+    display: block;
+    width: 8rem;
+    height: 8rem;
+    margin: 0 auto;
+}
+
+.loading-progress circle {
+    fill: none;
+    stroke: var(--color-line);
+    stroke-width: 0.6rem;
+    transform: rotate(-90deg);
+    transform-origin: 50% 50%;
+}
+
+.loading-progress circle:last-child {
+    stroke: var(--color-accent);
+    stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
+    transition: stroke-dasharray 0.05s ease-in-out;
+}
+
+.loading-progress-text {
+    position: absolute;
+    inset: calc(20vh + 3.25rem) 0 auto 0.2rem;
+    color: var(--color-ink);
+    font-weight: 700;
+    text-align: center;
+}
+
+.loading-progress-text::after {
+    content: var(--blazor-load-percentage-text, "Loading");
+}
+
+code {
+    color: var(--color-support);
+}
+
+.auth-form-card {
+    width: min(100%, 28rem);
+    color: var(--color-ink);
+}
+
+.auth-form-card__eyebrow {
+    margin-bottom: var(--space-2);
+    color: var(--color-accent);
+    font-size: 0.76rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+}
+
+.auth-form-card h2 {
+    margin-bottom: var(--space-2);
+    font-size: clamp(2rem, 4vw, 2.8rem);
+    letter-spacing: -0.035em;
+}
+
+.auth-form-card__intro {
+    margin-bottom: var(--space-8);
+    color: var(--color-muted);
+}
+
+.auth-field {
+    margin-bottom: var(--space-5);
+}
+
+.auth-field label {
+    display: block;
+    margin-bottom: var(--space-2);
+    font-size: 0.88rem;
+    font-weight: 700;
+}
+
+.auth-input {
+    display: block;
+    width: 100%;
+    min-height: 3.1rem;
+    padding: 0.75rem 0.9rem;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-sm);
+    background: var(--color-panel);
+    color: var(--color-ink);
+}
+
+.auth-input:focus-visible {
+    border-color: var(--color-accent);
+    outline: var(--focus-ring);
+    outline-offset: 2px;
+}
+
+.auth-input[aria-invalid="True"] {
+    border-color: var(--color-error);
+}
+
+.auth-field__validation {
+    min-height: 1.25rem;
+    padding-top: var(--space-1);
+    color: var(--color-error);
+    font-size: 0.8rem;
+}
+
+.auth-submit {
+    display: inline-flex;
+    width: 100%;
+    min-height: 3.1rem;
+    align-items: center;
+    justify-content: center;
+    padding: 0.75rem 1rem;
+    border: 1px solid var(--color-accent);
+    border-radius: var(--radius-sm);
+    background: var(--color-accent);
+    color: var(--color-panel);
+    font-weight: 700;
+    transition: filter 120ms ease, opacity 120ms ease;
+}
+
+.auth-submit:hover:not(:disabled) {
+    filter: brightness(0.94);
+}
+
+.auth-submit:disabled {
+    cursor: wait;
+    opacity: 0.68;
+}
+
+.auth-pending {
+    margin: var(--space-3) 0 0;
+    color: var(--color-muted);
+    font-size: 0.85rem;
+    text-align: center;
+}
+
+.auth-feedback {
+    margin-bottom: var(--space-5);
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    font-size: 0.88rem;
+}
+
+.auth-feedback--error {
+    border-color: var(--color-error);
+    background: var(--color-error-surface);
+    color: var(--color-error);
+}
+
+.auth-feedback--success {
+    border-color: var(--color-success);
+    background: var(--color-success-surface);
+    color: var(--color-success);
+}
+
+.auth-form-card__switch {
+    margin: var(--space-6) 0 0;
+    color: var(--color-muted);
+    font-size: 0.88rem;
+    text-align: center;
+}
+
+.auth-form-card__switch a {
+    font-weight: 700;
+}

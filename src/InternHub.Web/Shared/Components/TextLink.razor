@@ -1,0 +1,55 @@
+@if (Disabled)
+{
+    <span @attributes="AdditionalAttributes"
+          class="@CssClass"
+          aria-disabled="true"
+          aria-label="@AccessibleLabel">
+        @ChildContent
+    </span>
+}
+else
+{
+    <a @attributes="AdditionalAttributes"
+       class="@CssClass"
+       href="@Href"
+       aria-label="@AccessibleLabel"
+       target="@Target"
+       rel="@Rel">
+        @ChildContent
+    </a>
+}
+
+@code {
+    /// <summary>The local or external destination to open when the link is enabled.</summary>
+    [Parameter, EditorRequired]
+    public string Href { get; set; } = string.Empty;
+
+    /// <summary>Visible link content.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Optional accessible name when the visible content needs clarification.</summary>
+    [Parameter]
+    public string? AccessibleLabel { get; set; }
+
+    /// <summary>Prevents navigation and removes the link from keyboard order when true.</summary>
+    [Parameter]
+    public bool Disabled { get; set; }
+
+    /// <summary>Optional browsing context for the enabled link.</summary>
+    [Parameter]
+    public string? Target { get; set; }
+
+    /// <summary>Optional relationship metadata, for example when opening a new tab.</summary>
+    [Parameter]
+    public string? Rel { get; set; }
+
+    /// <summary>Additional HTML attributes applied to the rendered link or disabled text.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string CssClass => CssClassBuilder.Build(
+        "text-link",
+        string.Empty,
+        AdditionalAttributes);
+}

@@ -1,0 +1,30 @@
+<div @attributes="AdditionalAttributes"
+     class="@CssClass"
+     role="status"
+     aria-live="polite">
+    <span class="loading-indicator__spinner" aria-hidden="true"></span>
+    <span class="@(VisuallyHiddenLabel ? "visually-hidden" : "loading-indicator__label")">@Label</span>
+</div>
+
+@code {
+    /// <summary>Accessible status text; defaults to Loading...</summary>
+    [Parameter]
+    public string Label { get; set; } = "Loading...";
+
+    /// <summary>Uses compact inline layout instead of the default spacious layout.</summary>
+    [Parameter]
+    public bool IsInline { get; set; }
+
+    /// <summary>Visually hides the label while keeping it available to assistive technology.</summary>
+    [Parameter]
+    public bool VisuallyHiddenLabel { get; set; }
+
+    /// <summary>Additional HTML attributes, including caller-provided classes.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string CssClass => CssClassBuilder.Build(
+        "loading-indicator",
+        IsInline ? "loading-indicator--inline" : string.Empty,
+        AdditionalAttributes);
+}

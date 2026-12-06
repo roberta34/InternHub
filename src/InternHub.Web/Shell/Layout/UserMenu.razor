@@ -1,0 +1,79 @@
+@implements IDisposable
+@inject ICurrentUserContext CurrentUserContext
+@inject IAuthSessionService AuthSession
+@inject NavigationManager NavigationManager
+
+<div class="user-menu" aria-label="User status">
+    @if (CurrentUserContext.CurrentUser.IsAuthenticated)
+    {
+        <span class="user-menu__name">@CurrentUserContext.CurrentUser.DisplayName</span>
+        <span class="user-menu__role">@RoleLabel</span>
+        <button type="button"
+                class="user-menu__sign-out"
+                disabled="@isSigningOut"
+                @onclick="SignOutAsync">
+            @(isSigningOut ? "Signing out…" : "Sign out")
+        </button>
+    }
+    else
+    {
+        <span class="user-menu__anonymous">Not signed in</span>
+        <a class="user-menu__sign-in" href="@AppRoutes.SignIn">Sign in</a>
+    }
+    @if (!string.IsNullOrWhiteSpace(signOutError))
+    {
+        <span class="user-menu__error" role="alert">@signOutError</span>
+    }
+</div>
+
+@code {
+    private bool isSigningOut;
+    private string? signOutError;
+
+    private string RoleLabel => CurrentUserContext.CurrentUser.Role switch
+    {
+        UserRole.Student => "Student",
+        UserRole.Recruiter => "Recruiter",
+        UserRole.Admin => "Admin",
+        _ => string.Empty
+    };
+
+    protected override void OnInitialized()
+    {
+        CurrentUserContext.CurrentUserChanged += OnCurrentUserChanged;
+    }
+
+    public void Dispose()
+    {
+        CurrentUserContext.CurrentUserChanged -= OnCurrentUserChanged;
+    }
+
+    private void OnCurrentUserChanged(object? sender, EventArgs eventArgs)
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    private async Task SignOutAsync()
+    {
+        if (isSigningOut)
+        {
+            return;
+        }
+
+        isSigningOut = true;
+        signOutError = null;
+        try
+        {
+            await AuthSession.LogoutAsync();
+            NavigationManager.NavigateTo(AppRoutes.SignIn);
+        }
+        catch (InvalidOperationException)
+        {
+            signOutError = "We couldn’t clear this session. Please try again.";
+        }
+        finally
+        {
+            isSigningOut = false;
+        }
+    }
+}

@@ -1,0 +1,65 @@
+@inject IJSRuntime JSRuntime
+
+<button type="button"
+        class="theme-toggle"
+        aria-label="@AccessibleLabel"
+        title="@AccessibleLabel"
+        @onclick="ToggleThemeAsync">
+    @if (isDark)
+    {
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"></path>
+        </svg>
+    }
+    else
+    {
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M20.5 15.1A8.8 8.8 0 0 1 8.9 3.5 9 9 0 1 0 20.5 15.1Z"></path>
+        </svg>
+    }
+</button>
+
+@code {
+    private bool isDark;
+
+    private string AccessibleLabel => isDark ? "Switch to light theme" : "Switch to dark theme";
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!firstRender)
+        {
+            return;
+        }
+
+        try
+        {
+            var currentTheme = await JSRuntime.InvokeAsync<string?>("internHubTheme.getCurrent");
+            isDark = string.Equals(currentTheme, "dark", StringComparison.Ordinal);
+            StateHasChanged();
+        }
+        catch (JSException)
+        {
+            // The CSS system preference remains the safe initial state if interop is unavailable.
+        }
+        catch (InvalidOperationException)
+        {
+            // Interop can be unavailable during non-interactive or test rendering.
+        }
+    }
+
+    private async Task ToggleThemeAsync()
+    {
+        var nextTheme = isDark ? "light" : "dark";
+
+        try
+        {
+            await JSRuntime.InvokeVoidAsync("internHubTheme.set", nextTheme);
+            isDark = !isDark;
+        }
+        catch (JSException)
+        {
+            // Keep the current rendered state when the browser cannot apply the preference.
+        }
+    }
+}

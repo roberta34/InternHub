@@ -1,0 +1,133 @@
+<nav class="pager" aria-label="@AriaLabel">
+    <p class="pager__summary" aria-live="polite">
+        @if (TotalCount == 0)
+        {
+            <span>Showing 0–0 of 0</span>
+        }
+        else
+        {
+            <span>Showing @FirstItem–@LastItem of @TotalCount</span>
+        }
+    </p>
+    <div class="pager__controls">
+        <label class="pager__size">
+            <span>@PageSizeLabel</span>
+            <select aria-label="@PageSizeLabel"
+                    value="@PageSize"
+                    @onchange="HandlePageSizeChangedAsync">
+                @foreach (var pageSize in PageSizes)
+                {
+                    <option value="@pageSize">@pageSize</option>
+                }
+            </select>
+        </label>
+        <div class="pager__navigation">
+            <button type="button"
+                    class="pager__button"
+                    aria-label="Previous page"
+                    disabled="@IsPreviousDisabled"
+                    @onclick="GoToPreviousPageAsync">
+                Previous
+            </button>
+            <span class="pager__page" role="status" aria-label="@PageLabel">
+                @PagePosition of @TotalPages
+            </span>
+            <button type="button"
+                    class="pager__button"
+                    aria-label="Next page"
+                    disabled="@IsNextDisabled"
+                    @onclick="GoToNextPageAsync">
+                Next
+            </button>
+        </div>
+    </div>
+</nav>
+
+@code {
+    private static readonly int[] PageSizes = [5, 10, 20, 50];
+
+    /// <summary>One-based current page.</summary>
+    [Parameter]
+    public int Page { get; set; } = 1;
+
+    /// <summary>Current page size, limited to the supported selector choices.</summary>
+    [Parameter]
+    public int PageSize { get; set; } = 20;
+
+    /// <summary>Actual total result count supplied by the owning feature.</summary>
+    [Parameter]
+    public int TotalCount { get; set; }
+
+    /// <summary>Callback invoked when the requested page changes.</summary>
+    [Parameter]
+    public EventCallback<int> PageChanged { get; set; }
+
+    /// <summary>Callback invoked when the requested page size changes.</summary>
+    [Parameter]
+    public EventCallback<int> PageSizeChanged { get; set; }
+
+    /// <summary>Accessible name for the pager navigation.</summary>
+    [Parameter]
+    public string AriaLabel { get; set; } = "Pagination";
+
+    /// <summary>Accessible label for the page-size selector.</summary>
+    [Parameter]
+    public string PageSizeLabel { get; set; } = "Rows per page";
+
+    /// <summary>Accessible label for the current page position.</summary>
+    [Parameter]
+    public string PageLabel { get; set; } = "Current page";
+
+    private int TotalPages => TotalCount == 0
+        ? 0
+        : (int)Math.Ceiling((double)TotalCount / PageSize);
+
+    private int EffectivePage => TotalPages == 0 ? 1 : Math.Clamp(Page, 1, TotalPages);
+    private int PagePosition => TotalPages == 0 ? 0 : EffectivePage;
+    private int FirstItem => TotalCount == 0 ? 0 : ((EffectivePage - 1) * PageSize) + 1;
+    private int LastItem => Math.Min(EffectivePage * PageSize, TotalCount);
+    private bool IsPreviousDisabled => TotalCount == 0 || EffectivePage <= 1;
+    private bool IsNextDisabled => TotalCount == 0 || EffectivePage >= TotalPages;
+
+    protected override void OnParametersSet()
+    {
+        if (Page < 1)
+        {
+            throw new ArgumentOutOfRangeException(nameof(Page), "Page must be greater than zero.");
+        }
+
+        if (!PageSizes.Contains(PageSize))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(PageSize),
+                "Page size must be 5, 10, 20, or 50.");
+        }
+
+        if (TotalCount < 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(TotalCount), "Total count cannot be negative.");
+        }
+    }
+
+    private Task GoToPreviousPageAsync() =>
+        IsPreviousDisabled ? Task.CompletedTask : PageChanged.InvokeAsync(EffectivePage - 1);
+
+    private Task GoToNextPageAsync() =>
+        IsNextDisabled ? Task.CompletedTask : PageChanged.InvokeAsync(EffectivePage + 1);
+
+    private async Task HandlePageSizeChangedAsync(ChangeEventArgs args)
+    {
+        if (!int.TryParse(args.Value?.ToString(), out var newPageSize) ||
+            !PageSizes.Contains(newPageSize) ||
+            newPageSize == PageSize)
+        {
+            return;
+        }
+
+        await PageSizeChanged.InvokeAsync(newPageSize);
+        if (Page != 1)
+        {
+            await PageChanged.InvokeAsync(1);
+        }
+    }
+}

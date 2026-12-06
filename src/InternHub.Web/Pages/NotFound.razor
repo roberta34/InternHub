@@ -1,0 +1,104 @@
+@page "/not-found"
+@layout MainLayout
+@implements IDisposable
+@inject ICurrentUserContext CurrentUserContext
+@inject IEnumerable<IDevelopmentRouteCatalog> DevelopmentRouteCatalogs
+@inject NavigationManager NavigationManager
+@inject ISupportNavigationState SupportNavigationState
+
+@if (IsKnownRestrictedRoute())
+{
+    <Forbidden />
+}
+else if (TryGetDevelopmentRoute(out var developmentRoute))
+{
+    <DevelopmentRoutePlaceholder Route="developmentRoute" />
+}
+else
+{
+    <PageTitle>404 — Not found</PageTitle>
+
+    <section class="route-not-found" aria-labelledby="route-not-found-title">
+        <h1 id="route-not-found-title">404 — Not found</h1>
+        <p>Sorry, the content you are looking for does not exist.</p>
+    </section>
+}
+
+@code {
+    private string CurrentRoute => NavigationManager.ToBaseRelativePath(NavigationManager.Uri);
+
+    protected override void OnParametersSet()
+    {
+        RedirectAnonymousUserToSignIn();
+    }
+
+    protected override void OnInitialized()
+    {
+        CurrentUserContext.CurrentUserChanged += OnAccessStateChanged;
+        SupportNavigationState.StateChanged += OnAccessStateChanged;
+        NavigationManager.LocationChanged += OnLocationChanged;
+    }
+
+    public void Dispose()
+    {
+        CurrentUserContext.CurrentUserChanged -= OnAccessStateChanged;
+        SupportNavigationState.StateChanged -= OnAccessStateChanged;
+        NavigationManager.LocationChanged -= OnLocationChanged;
+    }
+
+    private bool IsKnownRestrictedRoute() =>
+        NavigationDefinitions.TryGetKnownFeatureRoute(CurrentRoute, out _) &&
+        (!SupportNavigationState.CanNavigateTo(CurrentUserContext.CurrentUser, CurrentRoute) ||
+         !NavigationDefinitions.CanAccessKnownFeatureRoute(CurrentUserContext.CurrentUser, CurrentRoute));
+
+    private void RedirectAnonymousUserToSignIn()
+    {
+        if (CurrentUserContext.CurrentUser.IsAuthenticated ||
+            !NavigationDefinitions.TryGetKnownFeatureRoute(CurrentRoute, out _))
+        {
+            return;
+        }
+
+        var returnUrl = NavigationManager.ToAbsoluteUri(CurrentRoute).PathAndQuery;
+        var target = AuthenticationUiNavigation.TryGetSafeReturnUrl(
+            returnUrl,
+            NavigationManager.BaseUri,
+            out _)
+                ? $"{AppRoutes.SignIn}?returnUrl={Uri.EscapeDataString(returnUrl)}"
+                : AppRoutes.SignIn;
+        NavigationManager.NavigateTo(target, replace: true);
+    }
+
+    private bool TryGetDevelopmentRoute(out NavigationItem route)
+    {
+        foreach (var catalog in DevelopmentRouteCatalogs)
+        {
+            if (catalog.TryGetRoute(CurrentRoute, out var item))
+            {
+                route = item!;
+                return true;
+            }
+        }
+
+        route = null!;
+        return false;
+    }
+
+    private void OnAccessStateChanged(object? sender, EventArgs eventArgs)
+    {
+        _ = InvokeAsync(() =>
+        {
+            RedirectAnonymousUserToSignIn();
+            StateHasChanged();
+        });
+    }
+
+    private void OnLocationChanged(object? sender, LocationChangedEventArgs eventArgs)
+    {
+        _ = InvokeAsync(() =>
+        {
+            RedirectAnonymousUserToSignIn();
+            StateHasChanged();
+        });
+    }
+}

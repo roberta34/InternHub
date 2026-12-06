@@ -1,0 +1,33 @@
+<span @attributes="AdditionalAttributes" class="@CssClass">
+    @if (!string.IsNullOrWhiteSpace(Text))
+    {
+        @Text
+    }
+    else
+    {
+        @(ChildContent ?? (builder => builder.AddContent(0, "Status")))
+    }
+</span>
+
+@code {
+    /// <summary>Readable status text; defaults to Status when no text or child content is supplied.</summary>
+    [Parameter]
+    public string? Text { get; set; }
+
+    /// <summary>Optional readable status content used when Text is not provided.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Semantic visual treatment; defaults to Neutral.</summary>
+    [Parameter]
+    public StatusBadgeVariant Variant { get; set; } = StatusBadgeVariant.Neutral;
+
+    /// <summary>Additional HTML attributes, including caller-provided classes.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string CssClass => CssClassBuilder.Build(
+        "status-badge",
+        $"status-badge--{Variant.ToString().ToLowerInvariant()}",
+        AdditionalAttributes);
+}

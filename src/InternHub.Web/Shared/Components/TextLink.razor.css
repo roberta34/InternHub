@@ -1,0 +1,23 @@
+.text-link {
+    color: var(--color-accent);
+    font-weight: 700;
+    text-decoration: underline;
+    text-decoration-thickness: 0.08em;
+    text-underline-offset: 0.2em;
+}
+
+a.text-link:hover {
+    text-decoration-thickness: 0.14em;
+}
+
+.text-link:focus-visible {
+    border-radius: var(--radius-sm);
+    outline: var(--focus-ring);
+    outline-offset: 3px;
+}
+
+span.text-link {
+    color: var(--color-muted);
+    cursor: not-allowed;
+    text-decoration: none;
+}

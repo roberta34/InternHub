@@ -1,0 +1,77 @@
+.data-table {
+    min-width: 0;
+}
+
+.data-table__scroll-region {
+    overflow-x: auto;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-panel);
+    scrollbar-gutter: stable;
+}
+
+.data-table__table {
+    width: 100%;
+    min-width: 42rem;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.data-table__table th,
+.data-table__table td {
+    padding: var(--space-4);
+    border-bottom: 1px solid var(--color-line);
+    vertical-align: middle;
+}
+
+.data-table__table th {
+    background: var(--color-panel-2);
+    color: var(--color-muted);
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.data-table__table tbody tr:last-child td {
+    border-bottom: 0;
+}
+
+.data-table__actions {
+    white-space: nowrap;
+}
+
+.data-table__state {
+    padding: var(--space-6);
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-panel);
+    color: var(--color-muted);
+    text-align: center;
+}
+
+.data-table__state p {
+    margin: 0;
+}
+
+@media (max-width: 1180px) {
+    .data-table__table th,
+    .data-table__table td {
+        padding: var(--space-3);
+    }
+}
+
+@media (max-width: 900px) {
+    .data-table__table {
+        min-width: 38rem;
+    }
+}
+
+@media (max-width: 600px) {
+    .data-table__table {
+        min-width: 36rem;
+    }
+
+    .data-table__table th,
+    .data-table__table td {
+        padding: var(--space-2);
+    }
+}

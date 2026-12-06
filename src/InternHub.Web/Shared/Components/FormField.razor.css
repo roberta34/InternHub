@@ -1,0 +1,41 @@
+.form-field {
+    display: grid;
+    gap: var(--space-2);
+    color: var(--color-ink);
+}
+
+.form-field__label {
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.form-field__required {
+    margin-inline-start: var(--space-1);
+    color: var(--color-error);
+}
+
+.form-field__input :deep(input),
+.form-field__input :deep(select),
+.form-field__input :deep(textarea) {
+    width: 100%;
+}
+
+.form-field__help,
+.form-field__error {
+    margin: 0;
+    font-size: 0.82rem;
+}
+
+.form-field__help {
+    color: var(--color-muted);
+}
+
+.form-field__error {
+    color: var(--color-error);
+}
+
+.form-field--invalid .form-field__input :deep(input),
+.form-field--invalid .form-field__input :deep(select),
+.form-field--invalid .form-field__input :deep(textarea) {
+    border-color: var(--color-error);
+}

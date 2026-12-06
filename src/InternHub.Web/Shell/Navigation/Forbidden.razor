@@ -1,0 +1,22 @@
+@inject ICurrentUserContext CurrentUserContext
+
+<PageTitle>@Title</PageTitle>
+
+<section class="route-access-state" aria-labelledby="route-access-title">
+    <h1 id="route-access-title">@Title</h1>
+    @if (CurrentUserContext.CurrentUser.IsAuthenticated)
+    {
+        <p>You do not have permission to access this route.</p>
+    }
+    else
+    {
+        <p>Authentication is required for this route.</p>
+        <a href="@AppRoutes.SignIn">Sign in</a>
+    }
+</section>
+
+@code {
+    private string Title => CurrentUserContext.CurrentUser.IsAuthenticated
+        ? "403 — Access denied"
+        : "Authentication required";
+}

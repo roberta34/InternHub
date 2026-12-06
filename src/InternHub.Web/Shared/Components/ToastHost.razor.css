@@ -1,0 +1,17 @@
+.toast-host {
+    position: fixed;
+    z-index: 900;
+    top: var(--space-4);
+    right: var(--space-4);
+    display: grid;
+    width: min(calc(100vw - (2 * var(--space-4))), 30rem);
+    gap: var(--space-3);
+}
+
+@media (max-width: 600px) {
+    .toast-host {
+        top: var(--space-2);
+        right: var(--space-2);
+        width: calc(100vw - (2 * var(--space-2)));
+    }
+}

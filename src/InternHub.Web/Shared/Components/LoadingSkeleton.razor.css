@@ -1,0 +1,39 @@
+.loading-skeleton {
+    display: grid;
+    gap: var(--space-3);
+    width: 100%;
+    padding-block: var(--space-2);
+}
+
+.loading-skeleton__line {
+    display: block;
+    width: 100%;
+    min-height: 0.85rem;
+    border-radius: var(--radius-sm);
+    background: linear-gradient(
+        90deg,
+        var(--color-panel-2) 25%,
+        var(--color-line) 45%,
+        var(--color-panel-2) 65%);
+    background-size: 240% 100%;
+    animation: loading-skeleton-shimmer 1.4s ease-in-out infinite;
+}
+
+.loading-skeleton__line--heading {
+    width: 58%;
+    min-height: 1.45rem;
+    margin-bottom: var(--space-2);
+}
+
+@keyframes loading-skeleton-shimmer {
+    to {
+        background-position-x: -240%;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .loading-skeleton__line {
+        animation: none;
+        background: var(--color-panel-2);
+    }
+}

@@ -1,0 +1,50 @@
+.app-card {
+    overflow: hidden;
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-md);
+    background: var(--color-panel);
+    color: var(--color-ink);
+}
+
+.app-card__header,
+.app-card__body,
+.app-card__footer {
+    padding: var(--space-6);
+}
+
+.app-card__header {
+    padding-bottom: 0;
+}
+
+.app-card__title {
+    margin: 0;
+    font-size: 1.35rem;
+}
+
+.app-card__subtitle {
+    margin: var(--space-2) 0 0;
+    color: var(--color-muted);
+}
+
+.app-card__body > :last-child {
+    margin-bottom: 0;
+}
+
+.app-card__footer {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-3);
+    border-top: 1px solid var(--color-line);
+    background: var(--color-panel-2);
+}
+
+.app-card--compact .app-card__header,
+.app-card--compact .app-card__body,
+.app-card--compact .app-card__footer {
+    padding: var(--space-4);
+}
+
+.app-card--compact .app-card__header {
+    padding-bottom: 0;
+}

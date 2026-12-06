@@ -1,0 +1,56 @@
+@implements IDisposable
+@inject ICurrentUserContext CurrentUserContext
+@inject IShellExtensionSlots ExtensionSlots
+@inject ISupportNavigationState SupportNavigationState
+
+<div class="app-shell">
+    <Header />
+
+    @if (ShowsSupportBanner)
+    {
+        <div class="support-session-slot"
+             data-shell-slot="support-session-banner"
+             aria-label="Support session status">
+            <div class="app-container">
+                @ExtensionSlots.SupportSessionBanner
+            </div>
+        </div>
+    }
+
+    <main id="main-content" class="app-shell__main">
+        <div class="app-container">
+            @ChildContent
+        </div>
+    </main>
+
+    <Footer />
+    <ToastHost />
+</div>
+
+@code {
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    private bool ShowsSupportBanner =>
+        CurrentUserContext.CurrentUser.IsAuthenticated &&
+        CurrentUserContext.CurrentUser.Role == UserRole.Admin &&
+        SupportNavigationState.IsRestricted() &&
+        ExtensionSlots.SupportSessionBanner is not null;
+
+    protected override void OnInitialized()
+    {
+        CurrentUserContext.CurrentUserChanged += OnShellStateChanged;
+        SupportNavigationState.StateChanged += OnShellStateChanged;
+    }
+
+    public void Dispose()
+    {
+        CurrentUserContext.CurrentUserChanged -= OnShellStateChanged;
+        SupportNavigationState.StateChanged -= OnShellStateChanged;
+    }
+
+    private void OnShellStateChanged(object? sender, EventArgs eventArgs)
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+}

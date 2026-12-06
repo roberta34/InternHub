@@ -1,0 +1,65 @@
+<section @attributes="AdditionalAttributes"
+         class="@CssClass"
+         role="@EffectiveRole"
+         aria-live="@EffectiveAriaLive">
+    <div class="app-alert__content">
+        @if (!string.IsNullOrWhiteSpace(Title))
+        {
+            <h2 class="app-alert__title">@Title</h2>
+        }
+        <div class="app-alert__message">@ChildContent</div>
+    </div>
+
+    @if (Dismissible)
+    {
+        <button type="button"
+                class="app-alert__dismiss"
+                aria-label="@DismissLabel"
+                @onclick="OnDismiss">
+            <span aria-hidden="true">&times;</span>
+        </button>
+    }
+</section>
+
+@code {
+    /// <summary>Optional heading displayed above the alert message.</summary>
+    [Parameter]
+    public string? Title { get; set; }
+
+    /// <summary>Alert message content.</summary>
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Semantic and visual severity; defaults to Info.</summary>
+    [Parameter]
+    public AlertVariant Variant { get; set; } = AlertVariant.Info;
+
+    /// <summary>Whether to render a dismiss action.</summary>
+    [Parameter]
+    public bool Dismissible { get; set; }
+
+    /// <summary>Accessible name for the dismiss action.</summary>
+    [Parameter]
+    public string DismissLabel { get; set; } = "Dismiss message";
+
+    /// <summary>Optional explicit ARIA role; defaults to alert for Error and status otherwise.</summary>
+    [Parameter]
+    public string? Role { get; set; }
+
+    /// <summary>Callback invoked when the dismiss action is selected.</summary>
+    [Parameter]
+    public EventCallback OnDismiss { get; set; }
+
+    /// <summary>Additional HTML attributes, including caller-provided classes.</summary>
+    [Parameter(CaptureUnmatchedValues = true)]
+    public IReadOnlyDictionary<string, object>? AdditionalAttributes { get; set; }
+
+    private string EffectiveRole => Role ?? (Variant == AlertVariant.Error ? "alert" : "status");
+
+    private string EffectiveAriaLive => EffectiveRole == "alert" ? "assertive" : "polite";
+
+    private string CssClass => CssClassBuilder.Build(
+        "app-alert",
+        $"app-alert--{Variant.ToString().ToLowerInvariant()}",
+        AdditionalAttributes);
+}

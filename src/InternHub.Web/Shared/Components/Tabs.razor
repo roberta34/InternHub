@@ -1,0 +1,98 @@
+@using Microsoft.AspNetCore.Components.Web
+
+<div class="tabs">
+    <div class="tabs__list"
+         role="tablist"
+         aria-label="@AriaLabel"
+         aria-orientation="horizontal">
+        @for (var index = 0; index < Items.Count; index++)
+        {
+            var tabIndex = index;
+            var tab = Items[tabIndex];
+            var isSelected = tabIndex == SelectedIndex;
+            <button @ref="_tabReferences[tabIndex]"
+                    class="tabs__tab"
+                    type="button"
+                    role="tab"
+                    aria-selected="@(isSelected ? "true" : "false")"
+                    tabindex="@(isSelected ? 0 : -1)"
+                    @onclick="() => SelectAsync(tab.Value)"
+                    @onkeydown="args => HandleKeyDownAsync(args, tabIndex)">
+                <span>@tab.Label</span>
+                @if (tab.Count is int count)
+                {
+                    <span class="tabs__count">@count</span>
+                }
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    private ElementReference[] _tabReferences = [];
+
+    /// <summary>Available tabs with feature-supplied labels, values, and optional counts.</summary>
+    [Parameter, EditorRequired]
+    public IReadOnlyList<TabDefinition> Items { get; set; } = Array.Empty<TabDefinition>();
+
+    /// <summary>Currently selected tab value.</summary>
+    [Parameter]
+    public string SelectedValue { get; set; } = string.Empty;
+
+    /// <summary>Callback invoked when a different tab is selected.</summary>
+    [Parameter]
+    public EventCallback<string> SelectedValueChanged { get; set; }
+
+    /// <summary>Accessible name for the tab list.</summary>
+    [Parameter]
+    public string AriaLabel { get; set; } = "Sections";
+
+    private int SelectedIndex
+    {
+        get
+        {
+            var index = -1;
+            for (var candidate = 0; candidate < Items.Count; candidate++)
+            {
+                if (Items[candidate].Value == SelectedValue)
+                {
+                    index = candidate;
+                    break;
+                }
+            }
+
+            return index >= 0 || Items.Count == 0 ? index : 0;
+        }
+    }
+
+    protected override void OnParametersSet() =>
+        _tabReferences = new ElementReference[Items.Count];
+
+    private Task SelectAsync(string value) =>
+        value == SelectedValue ? Task.CompletedTask : SelectedValueChanged.InvokeAsync(value);
+
+    private async Task HandleKeyDownAsync(KeyboardEventArgs args, int currentIndex)
+    {
+        if (Items.Count == 0)
+        {
+            return;
+        }
+
+        var targetIndex = args.Key switch
+        {
+            "ArrowRight" => (currentIndex + 1) % Items.Count,
+            "ArrowLeft" => (currentIndex - 1 + Items.Count) % Items.Count,
+            "Home" => 0,
+            "End" => Items.Count - 1,
+            _ => currentIndex
+        };
+
+        if (targetIndex == currentIndex)
+        {
+            return;
+        }
+
+        await SelectAsync(Items[targetIndex].Value);
+        await _tabReferences[targetIndex].FocusAsync();
+    }
+}
